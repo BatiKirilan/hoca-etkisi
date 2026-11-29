@@ -1,0 +1,19 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Node / web
+web/node_modules/
+web/dist/
+
+# Ham veri: run_pipeline.sh ile indirilir, repoya konmaz
+data/raw/
+
+# Büyük ve scriptle yeniden üretilebilen ara dosyalar
+data/processed/club_games.csv
+data/processed/event_panel.csv
+data/processed/game_xpts.csv
+
+# macOS
+.DS_Store
