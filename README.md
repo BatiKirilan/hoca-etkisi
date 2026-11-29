@@ -10,6 +10,7 @@ Kötü giden takım hocasını gönderir, yeni hocayla puanlar yükselir. Ama ho
 - **En iyi ve en kötü hoca değişiklikleri:** Lig lig, isim isim.
 - **İtfaiyeci hocalar:** Sezon ortasında en çok göreve çağrılan hocalar ve sonuçları.
 - **Kulüp karnesi:** Her kulübün 14 yıllık hoca dönemleri ve form grafiği.
+- **Bu sezon (2026/27) sekmesi:** Bu sezonun hoca değişiklikleri, sezonun normalden hızlı mı yavaş mı gittiği ve yeni gelen hocaların geçmiş sezon ortası karneleri.
 - Bütün sayfa 7 ligin her biri için ayrı ayrı çalışıyor. "Rakip gücüne göre düzelt" anahtarıyla Elo düzeltmeli sonuçlara geçilebiliyor.
 
 > **TL;DR (English):** Using 14 seasons of Transfermarkt data across 7 European leagues, I matched 897 mid-season managerial changes to 4,485 "near-sack" situations where clubs in an identical 4-game slump kept their manager. The Süper Lig changes managers more than any other league (19.6 per season, vs. 8.2 in the Premier League) yet the effect on the next 10 games is **essentially zero** (+0.1 points over 10 games after an Elo-based opponent-strength adjustment, 95% CI −0.5 to +0.8). The apparent "new manager bounce" is regression to the mean. Across all 7 leagues there are weak signals that changes work slightly better when the new manager is experienced and appointed directly (no caretaker). The Bundesliga is the only league with a clear positive effect.
@@ -138,7 +139,9 @@ src/
   robustness_elo.py   # Elo ayarlarına duyarlılık testi
   names.py            # kulüp adlarını okunur hale getirir (Beşiktaş, Fenerbahçe, AS Roma...)
   export_web.py       # arayüz için JSON (7 lig, simülatör havuzu, kulüp zaman çizelgeleri)
+  current_season.py   # 2026/27 sekmesi: tempo, hoca karnesi, hoca karuseli
 data/processed/       # spells.csv, changes.csv, change_effects*.csv (küçük, repoda)
+data/season_2026_27/  # bu sezonun hoca değişiklikleri (Wikipedia'dan elle derlendi, kaynaklar SOURCES.md'de)
 reports/              # özet tablolar ve grafikler
 web/                  # React + D3 arayüz (statik site, GitHub Pages)
 ```
@@ -146,3 +149,5 @@ web/                  # React + D3 arayüz (statik site, GitHub Pages)
 ## Veri ve lisans
 
 Maç verisi: [transfermarkt-datasets](https://github.com/dcaribou/transfermarkt-datasets) (CC0 1.0), kaynağı [Transfermarkt](https://www.transfermarkt.com). Ham veri bu repoda tutulmaz; `run_pipeline.sh` ile indirilir.
+
+2026/27 sezonu: Wikipedia lig sayfalarının hoca değişiklikleri tabloları (CC BY-SA 4.0), 29 Kasım 2026 itibarıyla. Ayrıntılar: [`data/season_2026_27/SOURCES.md`](data/season_2026_27/SOURCES.md).

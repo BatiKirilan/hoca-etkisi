@@ -33,4 +33,5 @@ if [ "${1:-}" = "--robust" ]; then
   echo "→ Elo duyarlılık testi";                   $PY -I src/robustness_elo.py data/raw/games.csv.gz data/processed reports
 fi
 echo "→ 6/6 Web verisi";                          $PY -I src/export_web.py data/processed web/public/data
+echo "→ Bu sezon (2026/27, elle derlenen liste)"; $PY -I src/current_season.py data/season_2026_27/changes.csv data/processed web/public/data
 echo "✓ Bitti. Arayüz için: cd web && npm install && npm run dev"

@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { SeasonView } from "./season.jsx";
 import { ClubTimeline, EffectBar, EventStudyChart, ForestPlot, LeagueBars, StripPlot } from "./charts.jsx";
 import {
   LEAGUE_ORDER, LEAGUE_SHORT, MODES, dateTR, loc, fmt, fmtSigned, isSig, meanSd, seasonLabel, useClubs, useData, verdict,
@@ -625,6 +626,7 @@ export default function App() {
   const { data, error } = useData();
   const [lg, setLgRaw] = useState("TR1");
   const [mode, setMode] = useState("raw");
+  const [view, setView] = useState(() => (location.hash === "#bu-sezon" ? "season" : "analysis"));
   const [clubId, setClubId] = useState(null);
   const [highlightDate, setHighlightDate] = useState(null);
   const clubsRef = useRef(null);
@@ -651,6 +653,25 @@ export default function App() {
           <div className="brand">
             <b>Hoca Etkisi</b>
           </div>
+          <div className="view-tabs" role="tablist" aria-label="Bölüm">
+            {[
+              ["analysis", "Analiz 2012–26"],
+              ["season", "Bu sezon 26/27"],
+            ].map(([v, label]) => (
+              <button
+                key={v}
+                role="tab"
+                aria-selected={view === v}
+                onClick={() => {
+                  setView(v);
+                  history.replaceState(null, "", v === "season" ? "#bu-sezon" : "#");
+                  window.scrollTo({ top: 0 });
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <div className="league-chips" role="group" aria-label="Lig">
             {LEAGUE_ORDER.map((id) => (
               <button key={id} aria-pressed={lg === id} onClick={() => setLg(id)}>
@@ -667,6 +688,10 @@ export default function App() {
         </div>
       </div>
       <main>
+        {view === "season" ? (
+          <SeasonView lg={lg} setLg={setLg} mode={mode} />
+        ) : (
+          <>
         <Hero meta={meta} lg={lg} mode={mode} setLg={setLg} />
         <Story meta={meta} lg={lg} mode={mode} />
         <div className="explore-head" id="kesfet">
@@ -691,6 +716,8 @@ export default function App() {
           clubsRef={clubsRef}
         />
         <Method meta={meta} lg={lg} mode={mode} />
+          </>
+        )}
         <footer>
           Veri: Transfermarkt (transfermarkt-datasets, CC0) · Analiz: Python · Arayüz: React + D3 ·{" "}
           <a href="https://github.com/BatiKirilan/hoca-etkisi">GitHub</a>
