@@ -1,25 +1,29 @@
 import { useEffect, useRef, useState } from "react";
 
+export const LEAGUE_ORDER = ["TR1", "GB1", "ES1", "IT1", "L1", "FR1", "PO1"];
+export const LEAGUE_SHORT = {
+  TR1: "Süper Lig", GB1: "Premier League", ES1: "LaLiga", IT1: "Serie A",
+  L1: "Bundesliga", FR1: "Ligue 1", PO1: "Liga Portugal", ALL: "7 lig",
+};
+
 export const MODES = {
-  raw: {
-    short: "Ham puan",
-    long: "Maç başına puan",
-    effectUnit: "puan/maç",
-    note: "Rakip gücü hesaba katılmadan, maç başına alınan puan.",
-  },
-  elo: {
-    short: "Elo düzeltmeli",
-    long: "Beklenenin üstünde puan (maç başı)",
-    effectUnit: "puan/maç (beklenene göre)",
-    note: "Her maçta rakip gücüne göre beklenen puan çıkarılır; 0 = beklendiği kadar.",
-  },
+  raw: { unit: "puan", note: "10 maçta toplanan puan." },
+  elo: { unit: "puan (beklentiye göre)", note: "Rakip gücüne göre beklenen puanın üstünde/altında toplanan puan. 0 = tam beklendiği kadar." },
 };
 
 const nf = (d) => new Intl.NumberFormat("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
-export const fmt = (x, d = 2) => (x == null || Number.isNaN(x) ? "–" : nf(d).format(x));
-export const fmtSigned = (x, d = 2) => (x == null ? "–" : (x > 0 ? "+" : x < 0 ? "−" : "") + nf(d).format(Math.abs(x)));
+export const fmt = (x, d = 1) => (x == null || Number.isNaN(x) ? "–" : nf(d).format(x));
+export const fmtSigned = (x, d = 1) => {
+  if (x == null || Number.isNaN(x)) return "–";
+  const v = Number(nf(d).format(Math.abs(x)).replace(",", "."));
+  return (v === 0 ? "±" : x > 0 ? "+" : "−") + nf(d).format(Math.abs(x));
+};
 export const seasonLabel = (s) => `${s}/${String(s + 1).slice(-2)}`;
-export const isSig = (row) => row.lo != null && (row.lo > 0 || row.hi < 0);
+export const isSig = (row) => row && row.lo != null && (row.lo > 0 || row.hi < 0);
+export const dateTR = (d) => new Date(d).toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" });
+
+/** Ham modda 10 maçta toplam puan; Elo modda beklentiye göre 10 maçta fark. */
+export const per10 = (x) => (x == null ? null : x * 10);
 
 export function useData() {
   const [data, setData] = useState(null);
@@ -27,17 +31,37 @@ export function useData() {
   useEffect(() => {
     const base = import.meta.env.BASE_URL + "data/";
     Promise.all(
-      ["overview", "results", "superlig_changes", "superlig_clubs"].map((f) =>
+      ["meta", "changes", "kept"].map((f) =>
         fetch(base + f + ".json").then((r) => {
           if (!r.ok) throw new Error(f + ".json yüklenemedi");
           return r.json();
         })
       )
     )
-      .then(([overview, results, changes, clubs]) => setData({ overview, results, changes, clubs }))
+      .then(([meta, changes, kept]) => setData({ meta, changes, kept }))
       .catch((e) => setError(e.message));
   }, []);
   return { data, error };
+}
+
+const clubCache = {};
+export function useClubs(lg) {
+  const [clubs, setClubs] = useState(clubCache[lg] ?? null);
+  useEffect(() => {
+    if (clubCache[lg]) return setClubs(clubCache[lg]);
+    setClubs(null);
+    let alive = true;
+    fetch(import.meta.env.BASE_URL + `data/clubs_${lg}.json`)
+      .then((r) => r.json())
+      .then((j) => {
+        clubCache[lg] = j;
+        if (alive) setClubs(j);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [lg]);
+  return clubs;
 }
 
 export function useWidth() {
@@ -52,7 +76,20 @@ export function useWidth() {
   return [ref, width];
 }
 
-/** "nice" tick üretimi (d3-scale ticks yerine sade sabit adımlar istenirse) */
-export function niceDomain(lo, hi, step) {
-  return [Math.floor(lo / step) * step, Math.ceil(hi / step) * step];
+export function meanSd(xs) {
+  const v = xs.filter((x) => x != null);
+  const n = v.length;
+  if (!n) return { n: 0, mean: null, var: null };
+  const m = v.reduce((a, b) => a + b, 0) / n;
+  const varr = n > 1 ? v.reduce((a, b) => a + (b - m) ** 2, 0) / (n - 1) : 0;
+  return { n, mean: m, var: varr };
+}
+
+/** Değişiklik için kısa, düz dille sonuç cümlesi */
+export function verdict(diff10, lo10, hi10, mode) {
+  const what = mode === "elo" ? "beklentiye göre " : "";
+  if (lo10 == null) return { tone: "neutral", text: "Yeterli vaka yok" };
+  if (lo10 > 0) return { tone: "pos", text: `Hocayı gönderenler ${what}${fmt(Math.abs(diff10))} puan daha fazla topladı` };
+  if (hi10 < 0) return { tone: "neg", text: `Hocayı gönderenler ${what}${fmt(Math.abs(diff10))} puan daha az topladı` };
+  return { tone: "neutral", text: "Fark yok: hocayı göndermek de tutmak da aynı sonucu verdi" };
 }

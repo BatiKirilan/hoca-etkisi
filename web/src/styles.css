@@ -150,3 +150,132 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .method li { margin: 6px 0; }
 .method h3 { font-size: 16px; margin: 24px 0 6px; }
 footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+
+/* ===== v2: lig seçici, anahtar, skor tablosu, simülatör, listeler ===== */
+:root { --win: #1baf7a; --draw: #898781; --loss: #e34948; }
+@media (prefers-color-scheme: dark) { :root { --win: #199e70; --loss: #e66767; } }
+
+.topbar-inner { gap: 12px; }
+.league-chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.league-chips button {
+  font: inherit; font-size: 13px; border: 1px solid var(--border); background: var(--surface); color: var(--ink-2);
+  padding: 5px 11px; border-radius: 999px; cursor: pointer;
+}
+.league-chips button[aria-pressed="true"] { background: var(--ink); color: var(--page); border-color: var(--ink); font-weight: 600; }
+.league-chips button:hover { border-color: var(--axis); }
+
+.switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); cursor: pointer; user-select: none; }
+.switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.switch-track { width: 34px; height: 20px; border-radius: 999px; background: var(--axis); position: relative; transition: background .15s; flex: none; }
+.switch-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); transition: transform .15s; }
+.switch input:checked + .switch-track { background: var(--s1); }
+.switch input:checked + .switch-track::after { transform: translateX(14px); }
+.switch input:focus-visible + .switch-track { outline: 2px solid var(--s1); outline-offset: 2px; }
+
+.hero { padding: 44px 0 8px; }
+.scoreboard { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: stretch; margin: 28px 0 16px; }
+.score { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px 22px; }
+.score-label { font-size: 14px; color: var(--ink-2); display: flex; align-items: center; gap: 8px; }
+.score-label b { color: var(--ink); }
+.score-value { font-size: 64px; font-weight: 650; letter-spacing: -0.03em; line-height: 1.05; margin-top: 6px; }
+.score-note { font-size: 13px; color: var(--muted); }
+.score-vs { align-self: center; font-size: 15px; color: var(--muted); font-weight: 600; }
+@media (max-width: 640px) { .scoreboard { grid-template-columns: 1fr; } .score-vs { display: none; } .score-value { font-size: 48px; } }
+
+.hero-verdict { margin: 4px 0 24px; }
+.verdict { display: inline-block; font-size: 16px; font-weight: 600; padding: 8px 14px; border-radius: 10px; }
+.verdict.neutral { background: var(--chip); color: var(--ink); }
+.verdict.pos { background: color-mix(in srgb, var(--s1) 18%, transparent); color: var(--ink); }
+.verdict.neg { background: color-mix(in srgb, var(--neg) 18%, transparent); color: var(--ink); }
+
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.facts > div { border-top: 1px solid var(--border); padding-top: 10px; font-size: 14px; color: var(--ink-2); }
+.facts b { display: block; font-size: 28px; color: var(--ink); font-weight: 650; }
+.facts span { display: block; font-size: 12px; color: var(--muted); }
+
+.seg-wrap { display: inline-flex; align-items: center; }
+.seg.small button { font-size: 12.5px; padding: 5px 10px; }
+.row-gap { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.sim { padding: 22px; }
+.sim-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px 24px; padding-bottom: 18px; border-bottom: 1px solid var(--grid); }
+.ctrl-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .04em; }
+.results { display: flex; align-items: center; gap: 6px; }
+.res { width: 40px; height: 40px; border-radius: 10px; border: 0; font: inherit; font-weight: 700; font-size: 16px; color: #fff; cursor: pointer; transition: transform .08s; }
+.res:active { transform: scale(.94); }
+.res-G { background: var(--win); }
+.res-B { background: var(--draw); }
+.res-M { background: var(--loss); }
+.res-sum { margin-left: 8px; font-size: 14px; color: var(--ink-2); font-weight: 600; }
+.sim-out { padding-top: 18px; }
+.sim-answer { display: grid; grid-template-columns: auto auto 1fr; gap: 28px; align-items: center; margin-bottom: 8px; }
+.sim-num { display: flex; flex-direction: column; font-size: 13px; color: var(--ink-2); }
+.sim-num .key-dot { display: inline-block; margin-right: 6px; }
+.sim-num b { font-size: 40px; font-weight: 650; color: var(--ink); line-height: 1.1; letter-spacing: -0.02em; }
+.sim-num span:last-child { color: var(--muted); font-size: 12px; }
+.sim-verdict { justify-self: end; text-align: right; }
+.warn { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.sim-empty { padding: 32px 0 12px; color: var(--ink-2); font-size: 15px; }
+@media (max-width: 720px) { .sim-answer { grid-template-columns: 1fr 1fr; } .sim-verdict { grid-column: 1 / -1; justify-self: start; text-align: left; } }
+
+.fine { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
+.muted { color: var(--muted); }
+.pos { color: var(--pos); }
+.neg { color: var(--neg); }
+.annot { font-size: 12px; fill: var(--ink-2); font-style: italic; }
+.takeaway { margin: 8px 0 6px; padding: 12px 14px; border-radius: 10px; background: var(--band); color: var(--ink-2); font-size: 15px; }
+.takeaway b { color: var(--ink); }
+
+.change-row {
+  display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: center; width: 100%;
+  text-align: left; font: inherit; color: var(--ink); background: transparent; border: 0; border-top: 1px solid var(--grid);
+  padding: 10px 6px; cursor: pointer; border-radius: 6px;
+}
+.change-row:hover { background: var(--band); }
+.change-row .rank { color: var(--muted); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+.change-main { font-size: 14px; }
+.change-coaches { display: block; font-size: 13px; color: var(--ink-2); }
+.change-num { text-align: right; font-size: 20px; font-variant-numeric: tabular-nums; }
+.change-num .muted { display: block; font-size: 11px; }
+.two-col .card { margin-top: 0; }
+
+.clubs-cell { color: var(--ink-2); font-size: 12.5px; max-width: 320px; }
+.clubs-grid { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: start; }
+@media (max-width: 860px) { .clubs-grid { grid-template-columns: 1fr; } }
+.club-list { padding: 8px; max-height: 620px; overflow-y: auto; }
+.club-row {
+  display: grid; grid-template-columns: 1fr 52px 52px; gap: 6px; align-items: center; width: 100%; text-align: left;
+  font: inherit; font-size: 14px; color: var(--ink); background: transparent; border: 0; padding: 8px 10px; border-radius: 8px; cursor: pointer;
+}
+.club-row:hover { background: var(--band); }
+.club-row.active { background: var(--chip); box-shadow: inset 3px 0 0 var(--s1); }
+.club-stat { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; }
+.club-legend { display: grid; grid-template-columns: 1fr 52px 52px; gap: 6px; font-size: 10.5px; padding: 4px 10px 8px; text-align: right; }
+.club-legend span:first-child { text-align: left; }
+.mini-changes { margin-top: 12px; border-top: 1px solid var(--grid); padding-top: 8px; }
+.mini-head { font-size: 12px; margin-bottom: 4px; }
+.mini-change { display: grid; grid-template-columns: 110px 1fr auto; gap: 10px; font-size: 13px; padding: 5px 6px; border-radius: 6px; }
+.mini-change.hl { background: color-mix(in srgb, var(--s1) 14%, transparent); }
+
+.method details > summary { cursor: pointer; list-style: none; }
+.method details > summary::-webkit-details-marker { display: none; }
+.method details > summary h2::before { content: "▸ "; color: var(--muted); }
+.method details[open] > summary h2::before { content: "▾ "; }
+.method-body { margin-top: 12px; }
+footer a { color: var(--ink-2); }
+
+/* dar ekranda üst bar tek satır: lig çipleri yatay kaysın */
+.topbar-inner { flex-wrap: nowrap; }
+.league-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-width: 0; flex: 1; justify-content: center; }
+.league-chips::-webkit-scrollbar { display: none; }
+.league-chips button { flex: none; }
+.switch { flex: none; }
+@media (max-width: 900px) {
+  .brand { display: none; }
+  .league-chips { justify-content: flex-start; }
+  .switch .switch-text { display: none; }
+}
+.switch-short { display: none; font-weight: 600; }
+@media (max-width: 900px) { .switch .switch-short { display: inline; } }
+.clubs-grid > *, .two-col > *, .scoreboard > * { min-width: 0; }
+body { overflow-x: hidden; }

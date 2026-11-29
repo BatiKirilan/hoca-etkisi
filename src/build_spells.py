@@ -62,8 +62,30 @@ def load_club_games(games_path: Path) -> pd.DataFrame:
     return cg
 
 
-def build_spells(cg: pd.DataFrame) -> pd.DataFrame:
+def absorb_short_absences(cg: pd.DataFrame) -> pd.DataFrame:
+    """A → X (≤3 maç) → A kalıbını tek bir A dönemi yapar.
+
+    Hoca ceza, hastalık vb. yüzünden 1–3 maç kenarda olmayınca Transfermarkt o maçlara
+    yardımcısını yazıyor. Bu gerçek bir hoca değişikliği değil; X'in maçları A'ya sayılır.
+    Orijinal isim `manager_raw` sütununda saklanır.
+    """
     cg = cg.copy()
+    cg["manager_raw"] = cg["manager"]
+    while True:
+        run = (cg["manager"] != cg.groupby("club_id")["manager"].shift()).cumsum()
+        runs = cg.groupby(run).agg(club=("club_id", "first"), mgr=("manager", "first"), n=("game_id", "count"))
+        prev_mgr, next_mgr = runs.mgr.shift(), runs.mgr.shift(-1)
+        same_club = (runs.club == runs.club.shift()) & (runs.club == runs.club.shift(-1))
+        absorb = runs[(runs.n <= INTERIM_MAX_GAMES) & same_club & (prev_mgr == next_mgr)]
+        if absorb.empty:
+            break
+        fix = run.map(prev_mgr[absorb.index]).dropna()
+        cg.loc[fix.index, "manager"] = fix
+    return cg
+
+
+def build_spells(cg: pd.DataFrame) -> pd.DataFrame:
+    cg = absorb_short_absences(cg)
     new_spell = cg["manager"] != cg.groupby("club_id")["manager"].shift()
     cg["spell_id"] = new_spell.cumsum()
 
@@ -110,6 +132,9 @@ def build_changes(spells: pd.DataFrame) -> pd.DataFrame:
             j = i
             while j < len(s) and s.loc[j, "is_interim"] and j + 1 < len(s):
                 j += 1
+            # Birden fazla kısa yardımcı hocadan sonra aynı hoca dönüyorsa değişiklik değil
+            if s.loc[j, "manager"] == prev["manager"]:
+                continue
             rows.append(
                 {
                     "club_id": club_id,

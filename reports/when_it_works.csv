@@ -1,27 +1,27 @@
 soru,kapsam,grup,n,değiştirenler,kontrol,etki,10 maçta puan,95% GA,anlamlı
-Sezonun hangi döneminde?,7 lig,1. erken (ilk 1/3),257,1.22,1.19,0.03,0.3,"[-0.04, +0.09]",
-Sezonun hangi döneminde?,7 lig,2. orta,464,1.22,1.16,0.06,0.6,"[+0.02, +0.11]",evet
-Sezonun hangi döneminde?,7 lig,3. geç (son 1/3),233,1.24,1.2,0.04,0.4,"[-0.03, +0.12]",
-Sezonun hangi döneminde?,Süper Lig,1. erken (ilk 1/3),68,1.32,1.22,0.1,1.0,"[-0.03, +0.24]",
-Sezonun hangi döneminde?,Süper Lig,2. orta,113,1.27,1.24,0.03,0.3,"[-0.06, +0.12]",
-Sezonun hangi döneminde?,Süper Lig,3. geç (son 1/3),63,1.15,1.26,-0.11,-1.1,"[-0.26, +0.03]",
-Takımın normal seviyesi,7 lig,1. zayıf takım (<1.0 PPG),485,1.07,1.06,0.02,0.2,"[-0.03, +0.06]",
-Takımın normal seviyesi,7 lig,2. orta (1.0–1.5),306,1.24,1.16,0.08,0.8,"[+0.02, +0.13]",evet
-Takımın normal seviyesi,7 lig,3. güçlü (>1.5),163,1.66,1.56,0.1,1.0,"[+0.02, +0.19]",evet
-Takımın normal seviyesi,Süper Lig,1. zayıf takım (<1.0 PPG),88,1.17,1.11,0.06,0.6,"[-0.05, +0.18]",
-Takımın normal seviyesi,Süper Lig,2. orta (1.0–1.5),104,1.22,1.22,0.0,0.0,"[-0.09, +0.11]",
-Takımın normal seviyesi,Süper Lig,3. güçlü (>1.5),52,1.46,1.51,-0.05,-0.5,"[-0.19, +0.09]",
-Serinin kötülüğü,7 lig,1. çok kötü seri (0–1 puan / 4 maç),357,1.07,1.07,-0.0,-0.0,"[-0.06, +0.05]",
-Serinin kötülüğü,7 lig,2. kötü (2–3),280,1.24,1.14,0.09,0.9,"[+0.03, +0.15]",evet
-Serinin kötülüğü,7 lig,3. vasat (4+),317,1.39,1.32,0.07,0.7,"[+0.01, +0.13]",evet
-Serinin kötülüğü,Süper Lig,1. çok kötü seri (0–1 puan / 4 maç),75,1.11,1.12,-0.01,-0.1,"[-0.15, +0.13]",
-Serinin kötülüğü,Süper Lig,2. kötü (2–3),72,1.23,1.21,0.02,0.2,"[-0.09, +0.12]",
-Serinin kötülüğü,Süper Lig,3. vasat (4+),97,1.38,1.36,0.03,0.3,"[-0.07, +0.13]",
-Geçici hoca var mı?,7 lig,doğrudan yeni hoca,708,1.21,1.14,0.07,0.7,"[+0.03, +0.11]",evet
-Geçici hoca var mı?,7 lig,geçici hoca ile,246,1.26,1.27,-0.01,-0.1,"[-0.08, +0.05]",
-Geçici hoca var mı?,Süper Lig,doğrudan yeni hoca,158,1.24,1.18,0.06,0.6,"[-0.02, +0.14]",
-Geçici hoca var mı?,Süper Lig,geçici hoca ile,86,1.28,1.34,-0.07,-0.7,"[-0.17, +0.04]",
-Yeni hocanın deneyimi,7 lig,deneyimli (7 ligde önceki görevi var),577,1.25,1.18,0.07,0.7,"[+0.03, +0.11]",evet
-Yeni hocanın deneyimi,7 lig,ilk kez (7 ligde ilk görevi),377,1.18,1.17,0.01,0.1,"[-0.04, +0.06]",
-Yeni hocanın deneyimi,Süper Lig,deneyimli (7 ligde önceki görevi var),164,1.3,1.25,0.05,0.5,"[-0.03, +0.13]",
-Yeni hocanın deneyimi,Süper Lig,ilk kez (7 ligde ilk görevi),80,1.17,1.22,-0.06,-0.6,"[-0.18, +0.06]",
+Sezonun hangi döneminde?,7 lig,1. erken (ilk 1/3),247,1.19,1.18,0.01,0.1,"[-0.05, +0.08]",
+Sezonun hangi döneminde?,7 lig,2. orta,436,1.21,1.14,0.07,0.7,"[+0.03, +0.12]",evet
+Sezonun hangi döneminde?,7 lig,3. geç (son 1/3),214,1.21,1.16,0.05,0.5,"[-0.03, +0.13]",
+Sezonun hangi döneminde?,Süper Lig,1. erken (ilk 1/3),62,1.3,1.22,0.08,0.8,"[-0.05, +0.21]",
+Sezonun hangi döneminde?,Süper Lig,2. orta,102,1.25,1.21,0.04,0.4,"[-0.06, +0.13]",
+Sezonun hangi döneminde?,Süper Lig,3. geç (son 1/3),52,1.12,1.19,-0.08,-0.8,"[-0.24, +0.08]",
+Takımın normal seviyesi,7 lig,1. zayıf takım (<1.0 PPG),481,1.07,1.05,0.02,0.2,"[-0.03, +0.06]",
+Takımın normal seviyesi,7 lig,2. orta (1.0–1.5),276,1.24,1.16,0.08,0.8,"[+0.02, +0.14]",evet
+Takımın normal seviyesi,7 lig,3. güçlü (>1.5),140,1.61,1.5,0.11,1.1,"[+0.03, +0.20]",evet
+Takımın normal seviyesi,Süper Lig,1. zayıf takım (<1.0 PPG),87,1.16,1.11,0.05,0.5,"[-0.06, +0.16]",
+Takımın normal seviyesi,Süper Lig,2. orta (1.0–1.5),87,1.22,1.21,0.01,0.1,"[-0.10, +0.12]",
+Takımın normal seviyesi,Süper Lig,3. güçlü (>1.5),42,1.41,1.42,-0.01,-0.1,"[-0.15, +0.14]",
+Serinin kötülüğü,7 lig,1. çok kötü seri (0–1 puan / 4 maç),358,1.06,1.07,-0.01,-0.1,"[-0.06, +0.05]",
+Serinin kötülüğü,7 lig,2. kötü (2–3),272,1.24,1.13,0.11,1.1,"[+0.05, +0.17]",evet
+Serinin kötülüğü,7 lig,3. vasat (4+),267,1.36,1.29,0.08,0.8,"[+0.01, +0.14]",evet
+Serinin kötülüğü,Süper Lig,1. çok kötü seri (0–1 puan / 4 maç),75,1.1,1.12,-0.02,-0.2,"[-0.16, +0.11]",
+Serinin kötülüğü,Süper Lig,2. kötü (2–3),69,1.24,1.21,0.03,0.3,"[-0.07, +0.14]",
+Serinin kötülüğü,Süper Lig,3. vasat (4+),72,1.36,1.3,0.06,0.6,"[-0.06, +0.18]",
+Geçici hoca var mı?,7 lig,doğrudan yeni hoca,725,1.21,1.14,0.07,0.7,"[+0.03, +0.11]",evet
+Geçici hoca var mı?,7 lig,geçici hoca ile,172,1.19,1.2,-0.01,-0.1,"[-0.09, +0.07]",
+Geçici hoca var mı?,Süper Lig,doğrudan yeni hoca,161,1.23,1.19,0.05,0.5,"[-0.03, +0.13]",
+Geçici hoca var mı?,Süper Lig,geçici hoca ile,55,1.23,1.27,-0.04,-0.4,"[-0.17, +0.09]",
+Yeni hocanın deneyimi,7 lig,deneyimli (7 ligde önceki görevi var),518,1.22,1.15,0.08,0.8,"[+0.03, +0.12]",evet
+Yeni hocanın deneyimi,7 lig,ilk kez (7 ligde ilk görevi),379,1.18,1.16,0.02,0.2,"[-0.04, +0.07]",
+Yeni hocanın deneyimi,Süper Lig,deneyimli (7 ligde önceki görevi var),136,1.27,1.2,0.07,0.7,"[-0.02, +0.15]",
+Yeni hocanın deneyimi,Süper Lig,ilk kez (7 ligde ilk görevi),80,1.17,1.22,-0.05,-0.5,"[-0.17, +0.07]",

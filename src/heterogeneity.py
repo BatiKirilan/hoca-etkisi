@@ -82,7 +82,7 @@ def build_change_effects(processed_dir: str, outcome: str = "points") -> pd.Data
                                 "deneyimli (7 ligde önceki görevi var)", "ilk kez (7 ligde ilk görevi)")
     df["league_name"] = df.league.map(LEAGUE_NAMES)
 
-    cols = ["league_name", "season", "club_name", "date", "match_no", "old_manager", "interim_manager",
+    cols = ["league", "league_name", "club_id", "pos", "n_season", "new_mgr_prior_spells", "season", "club_name", "date", "match_no", "old_manager", "interim_manager",
             "new_manager", "pts_last4", "baseline_ppg", "post_ppg", "control_post_ppg", "effect", "post_xpts",
             "season_phase", "level", "slump", "interim", "experience"]
     out = df[cols].sort_values("date")
