@@ -308,7 +308,7 @@ export function EventStudyChart({ curve, mode, showControl }) {
 
 /* ---------- Forest plot (yöntem bölümü) ---------- */
 
-export function ForestPlot({ rows, domain = [-0.3, 0.3], labelWidth = 200 }) {
+export function ForestPlot({ rows, domain = [-0.3, 0.3], labelWidth = 200, highlight }) {
   const [ref, width] = useWidth();
   const [hover, setHover] = useState(null);
   const rowH = 34;
@@ -337,7 +337,7 @@ export function ForestPlot({ rows, domain = [-0.3, 0.3], labelWidth = 200 }) {
               return (
                 <g key={i} onPointerMove={(e) => setHover({ r, x: e.nativeEvent.offsetX, y: e.nativeEvent.offsetY })} onPointerLeave={() => setHover(null)}>
                   <rect x={-m.left} y={cy - rowH / 2} width={width} height={rowH} fill={hover?.r === r ? "var(--band)" : "transparent"} />
-                  <text x={-12} y={cy} dy="0.32em" textAnchor="end" className="label-text">
+                  <text x={-12} y={cy} dy="0.32em" textAnchor="end" className={highlight && r.id === highlight ? "label-strong" : "label-text"}>
                     {r.label}
                   </text>
                   {r.lo != null && <line x1={cl(r.lo)} x2={cl(r.hi)} y1={cy} y2={cy} stroke={color} strokeWidth={2} strokeLinecap="round" />}

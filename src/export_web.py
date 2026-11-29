@@ -108,6 +108,28 @@ def main(processed_dir: str, out_dir: str) -> None:
                          bool(v) if isinstance(v, (np.bool_,)) else v) for k, v in rec.items()})
     (out / "changes.json").write_text(json.dumps(rows, ensure_ascii=False, separators=(",", ":")))
 
+    # ---------- TÜM sezon içi değişiklikler (analize girmeyenler dahil, kulüp karnesi için) ----------
+    cg_all = pd.read_csv(d / "club_games.csv")
+    n_season = cg_all.groupby(["club_id", "league", "season"]).size()
+    analyzed = set(zip(ch.clubId, ch.date))
+    all_rows = []
+    for rec in all_changes.itertuples():
+        ns = int(n_season.get((rec.club_id, rec.league, rec.season), 0))
+        a = (rec.club_id, rec.change_date) in analyzed
+        if a:
+            why = None
+        elif rec.match_no - 1 < MIN_BASELINE_GAMES + 4:
+            why = "sezonun ilk haftaları: öncesinde yeterli maç yok"
+        elif ns - (rec.match_no - 1) < MIN_POST:
+            why = "sezon sonuna 5 maçtan az kalmış"
+        else:
+            why = "yeterli veri yok"
+        all_rows.append({"lg": rec.league, "clubId": int(rec.club_id), "season": int(rec.season),
+                         "date": rec.change_date, "wk": int(rec.match_no), "old": rec.old_manager,
+                         "interim": None if pd.isna(rec.interim_manager) else rec.interim_manager,
+                         "new": rec.new_manager, "a": a, "why": why})
+    (out / "all_changes.json").write_text(json.dumps(all_rows, ensure_ascii=False, separators=(",", ":")))
+
     # ---------- "hocasını tutanlar" havuzu (simülatör) ----------
     cg, treated, pairs, _, _ = prepare(processed_dir, verbose=False, outcome="points")
     cg["post_raw"] = forward_mean(cg, "points")
@@ -176,7 +198,8 @@ def main(processed_dir: str, out_dir: str) -> None:
                       "seasons": int(ns), "changes": int(club_changes.get((lg, cid), 0))})
 
     meta = {"leagues": leagues, "modes": modes, "clubs": clubs, "window": WINDOW,
-            "totalChanges": int(len(all_changes)), "analyzed": int(len(ch)), "simMaxP4": SIM_MAX_P4}
+            "totalChanges": int(len(all_changes)), "analyzed": int(len(ch)), "simMaxP4": SIM_MAX_P4,
+            "dataUntil": str(cg.date.max().date())}
     (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, separators=(",", ":")))
 
     # ---------- kulüp zaman çizelgeleri ----------

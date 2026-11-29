@@ -31,14 +31,14 @@ export function useData() {
   useEffect(() => {
     const base = import.meta.env.BASE_URL + "data/";
     Promise.all(
-      ["meta", "changes", "kept"].map((f) =>
+      ["meta", "changes", "kept", "all_changes"].map((f) =>
         fetch(base + f + ".json").then((r) => {
           if (!r.ok) throw new Error(f + ".json yüklenemedi");
           return r.json();
         })
       )
     )
-      .then(([meta, changes, kept]) => setData({ meta, changes, kept }))
+      .then(([meta, changes, kept, allChanges]) => setData({ meta, changes, kept, allChanges }))
       .catch((e) => setError(e.message));
   }, []);
   return { data, error };
@@ -93,3 +93,7 @@ export function verdict(diff10, lo10, hi10, mode) {
   if (hi10 < 0) return { tone: "neg", text: `Hocayı gönderenler ${what}${fmt(Math.abs(diff10))} puan daha az topladı` };
   return { tone: "neutral", text: "Fark yok: hocayı göndermek de tutmak da aynı sonucu verdi" };
 }
+
+/** Türkçe bulunma eki: "Süper Lig'de", "LaLiga'da", "Ligue 1'de" */
+const LOC = { TR1: "Süper Lig'de", GB1: "Premier League'de", ES1: "LaLiga'da", IT1: "Serie A'da", L1: "Bundesliga'da", FR1: "Ligue 1'de", PO1: "Liga Portugal'da", ALL: "7 ligde" };
+export const loc = (lg) => LOC[lg] ?? LEAGUE_SHORT[lg];

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { ClubTimeline, EffectBar, EventStudyChart, ForestPlot, LeagueBars, StripPlot } from "./charts.jsx";
 import {
-  LEAGUE_ORDER, LEAGUE_SHORT, MODES, dateTR, fmt, fmtSigned, meanSd, seasonLabel, useClubs, useData, verdict,
+  LEAGUE_ORDER, LEAGUE_SHORT, MODES, dateTR, loc, fmt, fmtSigned, isSig, meanSd, seasonLabel, useClubs, useData, verdict,
 } from "./lib.js";
 
 /* ---------- küçük UI parçaları ---------- */
@@ -27,24 +27,54 @@ function Verdict({ v }) {
 
 const pts = (x, mode, d = 1) => (mode === "elo" ? fmtSigned(x, d) : fmt(x, d));
 
-/* ---------- 1) Giriş: düz dille cevap ---------- */
+/* ---------- 1) Neden + cevap ---------- */
 
-function Hero({ meta, lg, mode }) {
+function answerLine(s, mode) {
+  const sig = s.lo > 0 || s.hi < 0;
+  const d = s.effect * 10;
+  if (!sig) return { short: "Ortalamada hayır.", long: `Hocasını gönderen takımlar, aynı kötü seride hocasını tutanlardan sonraki 10 maçta anlamlı bir fark yaratmıyor (${fmtSigned(d)} puan${mode === "elo" ? ", rakip gücüne göre düzeltilmiş" : ""}).` };
+  if (d > 0) return { short: "Evet, ama az.", long: `Hocasını gönderenler sonraki 10 maçta ortalama ${fmt(d)} puan daha fazla topluyor.` };
+  return { short: "Hayır, tersine.", long: `Hocasını gönderenler sonraki 10 maçta ortalama ${fmt(-d)} puan daha az topluyor.` };
+}
+
+function Hero({ meta, lg, mode, setLg }) {
   const s = meta.modes[mode].summary[lg];
   const league = meta.leagues.find((l) => l.id === lg);
   const rank = [...meta.leagues].sort((a, b) => b.perSeason - a.perSeason).findIndex((l) => l.id === lg) + 1;
-  const v = verdict(s.effect * 10, s.lo * 10, s.hi * 10, mode);
+  const a = answerLine(s, mode);
   return (
     <header className="hero">
-      <p className="eyebrow">{LEAGUE_SHORT[lg]} · 2012–2026 · {s.n} sezon içi hoca değişikliği analiz edildi</p>
+      <p className="eyebrow">
+        {LEAGUE_SHORT[lg]} · 2012/13–2025/26 sezonları · veri {dateTR(meta.dataUntil)} tarihine kadar
+      </p>
       <h1>Hocayı göndermek işe yarıyor mu?</h1>
+      <div className="why-grid">
+        <div className="why-text">
+          <p className="lede">
+            <b>{LEAGUE_SHORT[lg]}</b> her sezon ortalama <b>{fmt(league.perSeason)}</b> hocasını sezon ortasında gönderiyor
+            {rank === 1 ? ", Avrupa'nın en büyük 7 ligi arasında açık ara en çok" : ` (7 lig arasında ${rank}.)`}. Kararın arkasındaki varsayım hep aynı:{" "}
+            <i>yeni hoca gelir, takım toparlanır.</i>
+          </p>
+          <p className="lede">Bu varsayımı 14 sezonun ve {fmt(meta.totalChanges, 0)} hoca değişikliğinin verisiyle test ettim.</p>
+        </div>
+        <div className="card why-chart">
+          <p className="card-title">Sezon başına sezon içi hoca değişikliği</p>
+          <LeagueBars leagues={meta.leagues} selected={lg} onSelect={setLg} />
+        </div>
+      </div>
+
+      <div className="answer">
+        <div className="answer-kicker">Kısa cevap</div>
+        <div className="answer-short">{a.short}</div>
+        <p className="answer-long">{a.long}</p>
+      </div>
       <div className="scoreboard">
         <div className="score">
           <div className="score-label">
             <span className="key-dot" style={{ background: "var(--s1)" }} /> Kötü seride <b>hocasını gönderenler</b>
           </div>
           <div className="score-value">{pts(s.treated * 10, mode)}</div>
-          <div className="score-note">puan · sonraki 10 maçta{mode === "elo" ? ", beklentiye göre" : ""}</div>
+          <div className="score-note">puan · sonraki 10 maçta{mode === "elo" ? ", beklentiye göre" : ""} · {s.n} değişiklik</div>
         </div>
         <div className="score-vs">vs</div>
         <div className="score">
@@ -52,26 +82,10 @@ function Hero({ meta, lg, mode }) {
             <span className="key-dot" style={{ background: "var(--s2)" }} /> Aynı seride <b>hocasını tutanlar</b>
           </div>
           <div className="score-value">{pts(s.control * 10, mode)}</div>
-          <div className="score-note">puan · sonraki 10 maçta{mode === "elo" ? ", beklentiye göre" : ""}</div>
+          <div className="score-note">puan · sonraki 10 maçta{mode === "elo" ? ", beklentiye göre" : ""} · {s.n * 5} kontrol</div>
         </div>
       </div>
-      <p className="hero-verdict">
-        <Verdict v={v} />
-      </p>
-      <div className="facts">
-        <div>
-          <b>{fmt(league.perSeason)}</b> sezon içi hoca değişikliği / sezon
-          <span>7 lig arasında {rank}.</span>
-        </div>
-        <div>
-          <b>{league.changes}</b> değişiklik
-          <span>2012–2026 arası</span>
-        </div>
-        <div>
-          <b>5</b> kontrol takımı / değişiklik
-          <span>aynı ligde, aynı kötü seride, hocasını tutmuş</span>
-        </div>
-      </div>
+      <a className="scroll-cue" href="#nasil">Bu cevaba nasıl ulaştım ↓</a>
     </header>
   );
 }
@@ -222,31 +236,118 @@ function Simulator({ meta, changes, kept, lg, mode }) {
   );
 }
 
-/* ---------- 3) Yanılsama ---------- */
+/* ---------- 2) Cevaba nasıl ulaştım (analizler) ---------- */
 
-function Illusion({ meta, lg, mode }) {
-  const [showControl, setShowControl] = useState(false);
-  const curve = meta.modes[mode].curves[lg];
+function Step({ n, title, children }) {
   return (
-    <section>
-      <h2>"Yeni hoca etkisi" neden bir yanılsama?</h2>
-      <p className="section-lede">Önce sadece hocasını gönderenlere bak, sonra kontrol grubunu aç.</p>
-      <div className="card">
-        <div className="filters">
-          <Seg value={showControl} onChange={setShowControl} options={[{ value: false, label: "1. Sadece gönderenler" }, { value: true, label: "2. Tutanları da göster" }]} />
+    <div className="step">
+      <div className="step-n">{n}</div>
+      <div className="step-body">
+        <h3>{title}</h3>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Story({ meta, lg, mode }) {
+  const M = meta.modes[mode];
+  const curve = M.curves[lg];
+  const dip = curve.treated.find((d) => d.rel === -1)?.mean;
+  const first = curve.treated.find((d) => d.rel === 0)?.mean;
+  const leagueRows = LEAGUE_ORDER.map((id) => ({ ...M.summary[id], id, label: LEAGUE_SHORT[id] }));
+  const sigLeagues = leagueRows.filter((r) => r.lo > 0).map((r) => r.label);
+  const raw = meta.modes.raw.summary, elo = meta.modes.elo.summary;
+  const when = M.subgroups.ALL.filter((g) => g.q === "Yeni hocanın deneyimi" || g.q === "Geçici hoca var mı?").map((g) => ({
+    ...g,
+    label:
+      g.label.startsWith("deneyimli") ? "Deneyimli hoca geldi" :
+      g.label.startsWith("ilk kez") ? "Bu liglerde ilk görevi" :
+      g.label.startsWith("doğrudan") ? "Doğrudan kalıcı hoca" : "Önce geçici hoca",
+  }));
+  return (
+    <section id="nasil" className="story">
+      <h2>Bu cevaba nasıl ulaştım?</h2>
+
+      <Step n="1" title="İlk bakış: hoca gidince puanlar gerçekten yükseliyor">
+        <p className="step-text">
+          {loc(lg)} hoca gönderilmeden önceki son maçta takımlar maç başına ortalama {mode === "elo" ? fmtSigned(dip, 2) : fmt(dip, 2)} puan alıyor.
+          Yeni hocanın ilk maçında bu {mode === "elo" ? fmtSigned(first, 2) : fmt(first, 2)}'e çıkıyor. "Yeni hoca etkisi" bu.
+        </p>
+        <div className="card">
+          <EventStudyChart curve={curve} mode={mode} showControl={false} />
         </div>
-        <EventStudyChart curve={curve} mode={mode} showControl={showControl} />
-        <div className="takeaway">
-          {showControl ? (
-            <>
-              <b>Hocasını tutan takımlar da aynı hızla toparlanıyor.</b> Kötü seri büyük ölçüde şans; seri bitince takım normal seviyesine dönüyor, hoca değişse de değişmese de.
-            </>
-          ) : (
-            <>
-              <b>Hoca gidiyor, puanlar yükseliyor.</b> Ama bu yeni hocanın sayesinde mi? İkinci düğmeye bas.
-            </>
-          )}
+      </Step>
+
+      <Step n="2" title="Adil karşılaştırma: hocasını tutanlar da aynı hızla toparlanıyor">
+        <p className="step-text">
+          Kötü seri büyük ölçüde şanstır; seri bitince takım zaten normal seviyesine döner. Bunu ayırmak için her hoca değişikliğini,{" "}
+          <b>aynı durumda olup hocasını tutan 5 takımla</b> karşılaştırdım:
+        </p>
+        <div className="match-chips">
+          <span>aynı lig</span>
+          <span>son 4 maçta aynı puan</span>
+          <span>benzer takım seviyesi</span>
+          <span>sezonun benzer haftası</span>
         </div>
+        <div className="card">
+          <EventStudyChart curve={curve} mode={mode} showControl={true} />
+        </div>
+        <p className="step-text">İki çizgi değişiklikten sonra üst üste biniyor: puanlardaki yükselişi hoca değil, ortalamaya dönüş getiriyor.</p>
+      </Step>
+
+      <Step n="3" title="7 ligde de sonuç aynı mı?">
+        <p className="step-text">
+          Her ligde, hocasını gönderenlerin sonraki 10 maçta tutanlardan kaç puan fazla topladığı. Çizgi %95 güven aralığı; sıfırı kesiyorsa fark
+          şanstan ayırt edilemiyor. {sigLeagues.length ? <>Anlamlı bir olumlu etki görülen tek lig: <b>{sigLeagues.join(", ")}</b>.</> : "Hiçbir ligde anlamlı bir fark yok."}
+        </p>
+        <div className="card">
+          <ForestPlot rows={leagueRows} labelWidth={130} domain={[-0.3, 0.3]} highlight={lg} />
+        </div>
+      </Step>
+
+      <Step n="4" title="Rakip gücü hesaba katılınca da değişmiyor">
+        <p className="step-text">
+          Yeni hoca kolay bir fikstüre denk gelmiş olabilir. 88 bin maçtan kurduğum Elo modeliyle her maçın beklenen puanını hesapladım ve rakip gücünü
+          düzelttim (üstteki "Rakip gücüne göre düzelt" anahtarı).
+        </p>
+        <div className="compare-grid">
+          {[lg, "ALL"].map((id) => (
+            <div className="card compare" key={id}>
+              <p className="card-title">{LEAGUE_SHORT[id]}</p>
+              <div className="compare-row">
+                <span>Ham puan</span>
+                <b>{fmtSigned(raw[id].effect * 10)}</b>
+                <span className="muted">{isSig(raw[id]) ? "anlamlı" : "anlamsız"}</span>
+              </div>
+              <div className="compare-row">
+                <span>Rakip gücü düzeltilmiş</span>
+                <b>{fmtSigned(elo[id].effect * 10)}</b>
+                <span className="muted">{isSig(elo[id]) ? "anlamlı" : "anlamsız"}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="fine">Sayılar: hocayı göndermenin sonraki 10 maçta getirdiği fark (puan).</p>
+      </Step>
+
+      <Step n="5" title="Peki hiç mi işe yaramıyor? Ne zaman biraz daha iyi?">
+        <p className="step-text">
+          7 ligin tamamına bakınca zayıf ama tutarlı iki işaret var: değişiklik <b>deneyimli bir hocayla</b> ve <b>geçici hoca olmadan, doğrudan</b>{" "}
+          yapıldığında biraz daha iyi sonuç veriyor. Fark küçük (10 maçta yarım puan civarı).
+        </p>
+        <div className="card">
+          <ForestPlot rows={when} labelWidth={190} domain={[-0.3, 0.3]} />
+        </div>
+      </Step>
+
+      <div className="conclusion">
+        <p className="card-title">Özetle</p>
+        <ul>
+          <li>Sezon ortasında hoca değiştirmek, ortalamada sonraki 10 maçta fark yaratmıyor. "Yeni hoca etkisi" büyük ölçüde ortalamaya dönüş.</li>
+          <li>Süper Lig Avrupa'da en çok hoca değiştiren lig, ama bundan bir kazanç sağlamıyor.</li>
+          <li>Değişiklik yapılacaksa: deneyimli bir hoca, geçici hoca dönemi olmadan.</li>
+        </ul>
       </div>
     </section>
   );
@@ -384,7 +485,7 @@ function Coaches({ changes, lg, mode }) {
 
 /* ---------- 6) Kulüp karnesi + zaman çizelgesi ---------- */
 
-function Clubs({ meta, changes, lg, mode, clubId, setClubId, highlightDate, clubsRef }) {
+function Clubs({ meta, changes, allChanges, lg, mode, clubId, setClubId, highlightDate, clubsRef }) {
   const [sort, setSort] = useState("rate");
   const timelines = useClubs(lg);
   const key = mode === "elo" ? "elo" : "raw";
@@ -402,11 +503,13 @@ function Clubs({ meta, changes, lg, mode, clubId, setClubId, highlightDate, club
   const sel = rows.find((r) => r.id === selId) ?? meta.clubs.find((c) => c.lg === lg && c.id === selId);
   const timeline = timelines?.find((c) => c.id === selId);
   const selChanges = changes.filter((x) => x.lg === lg && x.clubId === selId);
+  const effByDate = new Map(selChanges.map((c) => [c.date, c]));
+  const selAll = allChanges.filter((x) => x.lg === lg && x.clubId === selId).sort((a, b) => a.date.localeCompare(b.date));
 
   return (
     <section ref={clubsRef}>
       <h2>Kulüp karnesi</h2>
-      <p className="section-lede">{LEAGUE_SHORT[lg]}'de en az 3 sezon oynamış kulüpler. Bir kulübe tıkla, 14 yılın hoca dönemlerini gör.</p>
+      <p className="section-lede">{loc(lg)} en az 3 sezon oynamış kulüpler. Bir kulübe tıkla, 14 yılın hoca dönemlerini gör.</p>
       <div className="filters">
         <Seg small value={sort} onChange={setSort} options={[{ value: "rate", label: "En sık hoca değiştiren" }, { value: "best", label: "Değişiklikten en çok kazanan" }, { value: "worst", label: "En çok kaybeden" }]} />
       </div>
@@ -433,7 +536,7 @@ function Clubs({ meta, changes, lg, mode, clubId, setClubId, highlightDate, club
               <div>
                 <p className="card-title" style={{ fontSize: 18 }}>{sel.name}</p>
                 <p className="card-sub">
-                  {sel.seasons} sezon · {sel.changes} sezon içi hoca değişikliği
+                  {sel.seasons} sezon · {sel.changes} sezon içi hoca değişikliği ({selChanges.length} tanesi analizde)
                 </p>
               </div>
             </div>
@@ -444,43 +547,27 @@ function Clubs({ meta, changes, lg, mode, clubId, setClubId, highlightDate, club
             <p className="fine">Yükleniyor…</p>
           )}
           <p className="fine">Gri bantlar hoca dönemleri. Çizgi: son 10 maçın maç başı {mode === "elo" ? "beklentiye göre puanı" : "puanı"}.</p>
-          {selChanges.length > 0 && (
+          {selAll.length > 0 && (
             <div className="mini-changes">
-              <div className="mini-head muted">Analizdeki sezon içi değişiklikler · fark (10 maç)</div>
-              {selChanges.map((c) => (
-                <div key={c.date} className={"mini-change" + (c.date === highlightDate ? " hl" : "")}>
-                  <span className="muted">{dateTR(c.date)}</span>
-                  <span>
-                    {c.old} → <b>{c.new}</b>
-                  </span>
-                  <b className={c[`eff_${key}`] >= 0 ? "pos" : "neg"}>{fmtSigned(c[`eff_${key}`] * 10)}</b>
-                </div>
-              ))}
+              <div className="mini-head muted">
+                Tüm sezon içi hoca değişiklikleri ({selAll.length}) · fark: sonraki 10 maçta, hocasını tutan benzer takımlara göre
+              </div>
+              {selAll.map((x) => {
+                const c = effByDate.get(x.date);
+                return (
+                  <div key={x.date} className={"mini-change" + (x.date === highlightDate ? " hl" : "")}>
+                    <span className="muted">{dateTR(x.date)}</span>
+                    <span>
+                      {x.old} → {x.interim ? <span className="muted">({x.interim}) → </span> : null}
+                      <b>{x.new}</b>
+                      {!x.a && <span className="why"> analiz dışı: {x.why}</span>}
+                    </span>
+                    {c ? <b className={c[`eff_${key}`] >= 0 ? "pos" : "neg"}>{fmtSigned(c[`eff_${key}`] * 10)}</b> : <span className="muted">–</span>}
+                  </div>
+                );
+              })}
             </div>
           )}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ---------- 7) Ligler ---------- */
-
-function Leagues({ meta, lg, setLg, mode }) {
-  const rows = LEAGUE_ORDER.map((id) => ({ ...meta.modes[mode].summary[id], label: LEAGUE_SHORT[id] }));
-  return (
-    <section>
-      <h2>7 lig karşılaştırması</h2>
-      <div className="two-col">
-        <div className="card">
-          <p className="card-title">Sezon başına hoca değişikliği</p>
-          <p className="card-sub">Bir lige tıkla, tüm sayfa o lige geçsin.</p>
-          <LeagueBars leagues={meta.leagues} selected={lg} onSelect={setLg} />
-        </div>
-        <div className="card">
-          <p className="card-title">Hocayı göndermenin etkisi (10 maçta puan)</p>
-          <p className="card-sub">Nokta: ortalama fark · çizgi: %95 aralık · mavi: anlamlı</p>
-          <ForestPlot rows={rows} labelWidth={120} domain={[-0.3, 0.3]} />
         </div>
       </div>
     </section>
@@ -549,7 +636,7 @@ export default function App() {
 
   if (error) return <main><p style={{ marginTop: 48 }}>Veri yüklenemedi: {error}</p></main>;
   if (!data) return <main><p style={{ marginTop: 48, color: "var(--muted)" }}>Yükleniyor…</p></main>;
-  const { meta, changes, kept } = data;
+  const { meta, changes, kept, allChanges } = data;
 
   const pick = (c) => {
     setClubId(c.clubId);
@@ -580,14 +667,19 @@ export default function App() {
         </div>
       </div>
       <main>
-        <Hero meta={meta} lg={lg} mode={mode} />
+        <Hero meta={meta} lg={lg} mode={mode} setLg={setLg} />
+        <Story meta={meta} lg={lg} mode={mode} />
+        <div className="explore-head" id="kesfet">
+          <p className="eyebrow">Kendin keşfet</p>
+          <h2>Simülatör, isimler ve kulüpler</h2>
+        </div>
         <Simulator key={lg} meta={meta} changes={changes} kept={kept} lg={lg} mode={mode} />
-        <Illusion meta={meta} lg={lg} mode={mode} />
         <BestWorst changes={changes} lg={lg} mode={mode} onPick={pick} />
         <Coaches changes={changes} lg={lg} mode={mode} />
         <Clubs
           meta={meta}
           changes={changes}
+          allChanges={allChanges}
           lg={lg}
           mode={mode}
           clubId={clubId}
@@ -597,15 +689,6 @@ export default function App() {
           }}
           highlightDate={highlightDate}
           clubsRef={clubsRef}
-        />
-        <Leagues
-          meta={meta}
-          lg={lg}
-          setLg={(x) => {
-            setLg(x);
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }}
-          mode={mode}
         />
         <Method meta={meta} lg={lg} mode={mode} />
         <footer>
