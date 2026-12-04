@@ -143,7 +143,7 @@ src/
 data/processed/       # spells.csv, changes.csv, change_effects*.csv (küçük, repoda)
 data/season_2026_27/  # bu sezonun hoca değişiklikleri (Wikipedia'dan elle derlendi, kaynaklar SOURCES.md'de)
 reports/              # özet tablolar ve grafikler
-web/                  # React + D3 arayüz (statik site, GitHub Pages)
+web/                  # React + D3 arayüz (statik site, GitHub Pages; Türkçe / English / Italiano, metinler web/src/i18n.jsx)
 ```
 
 ## Veri ve lisans

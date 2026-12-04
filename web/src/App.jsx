@@ -1,9 +1,10 @@
-import { useMemo, useRef, useState } from "react";
-import { SeasonView } from "./season.jsx";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { SeasonView, prefetchSeason } from "./season.jsx";
 import { ClubTimeline, EffectBar, EventStudyChart, ForestPlot, LeagueBars, StripPlot } from "./charts.jsx";
 import {
-  LEAGUE_ORDER, LEAGUE_SHORT, MODES, dateTR, loc, fmt, fmtSigned, isSig, meanSd, seasonLabel, useClubs, useData, verdict,
+  LEAGUE_ORDER, LANGS, fmtDate, lgName, loc, locCap, fmt, fmtSigned, meanSd, seasonLabel, setLang, useClubs, useData, verdict,
 } from "./lib.js";
+import { LANG_LABELS, LangProvider, initialLang, useT } from "./i18n.jsx";
 
 /* ---------- küçük UI parçaları ---------- */
 
@@ -13,7 +14,7 @@ function Seg({ value, onChange, options, label, small }) {
       {label && <span className="seg-label">{label}</span>}
       <div className={"seg" + (small ? " small" : "")} role="group" aria-label={label}>
         {options.map((o) => (
-          <button key={String(o.value)} aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
+          <button key={String(o.value)} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
             {o.label}
           </button>
         ))}
@@ -30,73 +31,73 @@ const pts = (x, mode, d = 1) => (mode === "elo" ? fmtSigned(x, d) : fmt(x, d));
 
 /* ---------- 1) Neden + cevap ---------- */
 
-function answerLine(s, mode) {
+function answerLine(t, s, mode) {
   const sig = s.lo > 0 || s.hi < 0;
   const d = s.effect * 10;
-  if (!sig) return { short: "Ortalamada hayır.", long: `Hocasını gönderen takımlar, aynı kötü seride hocasını tutanlardan sonraki 10 maçta anlamlı bir fark yaratmıyor (${fmtSigned(d)} puan${mode === "elo" ? ", rakip gücüne göre düzeltilmiş" : ""}).` };
-  if (d > 0) return { short: "Evet, ama az.", long: `Hocasını gönderenler sonraki 10 maçta ortalama ${fmt(d)} puan daha fazla topluyor.` };
-  return { short: "Hayır, tersine.", long: `Hocasını gönderenler sonraki 10 maçta ortalama ${fmt(-d)} puan daha az topluyor.` };
+  if (!sig) return { short: t("ans.noShort"), long: t("ans.noLong", fmtSigned(d), mode === "elo") };
+  if (d > 0) return { short: t("ans.posShort"), long: t("ans.posLong", fmt(d)) };
+  return { short: t("ans.negShort"), long: t("ans.negLong", fmt(-d)) };
 }
 
 function Hero({ meta, lg, mode, setLg }) {
+  const t = useT();
   const s = meta.modes[mode].summary[lg];
   const league = meta.leagues.find((l) => l.id === lg);
   const rank = [...meta.leagues].sort((a, b) => b.perSeason - a.perSeason).findIndex((l) => l.id === lg) + 1;
-  const a = answerLine(s, mode);
+  const a = answerLine(t, s, mode);
+  const elo = mode === "elo";
   return (
     <header className="hero">
-      <p className="eyebrow">
-        {LEAGUE_SHORT[lg]} · 2012/13–2025/26 sezonları · veri {dateTR(meta.dataUntil)} tarihine kadar
-      </p>
-      <h1>Hocayı göndermek işe yarıyor mu?</h1>
+      <p className="eyebrow">{t("hero.eyebrow", lgName(lg), fmtDate(meta.dataUntil))}</p>
+      <h1>{t("hero.title")}</h1>
       <div className="why-grid">
         <div className="why-text">
-          <p className="lede">
-            <b>{LEAGUE_SHORT[lg]}</b> her sezon ortalama <b>{fmt(league.perSeason)}</b> hocasını sezon ortasında gönderiyor
-            {rank === 1 ? ", Avrupa'nın en büyük 7 ligi arasında açık ara en çok" : ` (7 lig arasında ${rank}.)`}. Kararın arkasındaki varsayım hep aynı:{" "}
-            <i>yeni hoca gelir, takım toparlanır.</i>
-          </p>
-          <p className="lede">Bu varsayımı 14 sezonun ve {fmt(meta.totalChanges, 0)} hoca değişikliğinin verisiyle test ettim.</p>
+          <p className="lede">{t("hero.lede1", lgName(lg), fmt(league.perSeason), rank)}</p>
+          <p className="lede">{t("hero.lede2", fmt(meta.totalChanges, 0))}</p>
         </div>
         <div className="card why-chart">
-          <p className="card-title">Sezon başına sezon içi hoca değişikliği</p>
+          <p className="card-title">{t("hero.barsTitle")}</p>
           <LeagueBars leagues={meta.leagues} selected={lg} onSelect={setLg} />
+          <p className="fine" style={{ marginTop: 2 }}>{t("hero.barsNote")}</p>
         </div>
       </div>
 
       <div className="answer">
-        <div className="answer-kicker">Kısa cevap</div>
+        <div className="answer-kicker">{t("hero.kicker")}</div>
         <div className="answer-short">{a.short}</div>
         <p className="answer-long">{a.long}</p>
       </div>
       <div className="scoreboard">
         <div className="score">
           <div className="score-label">
-            <span className="key-dot" style={{ background: "var(--s1)" }} /> Kötü seride <b>hocasını gönderenler</b>
+            <span className="key-dot" style={{ background: "var(--s1)" }} /> <span>{t("hero.sacked")}</span>
           </div>
           <div className="score-value">{pts(s.treated * 10, mode)}</div>
-          <div className="score-note">puan · sonraki 10 maçta{mode === "elo" ? ", beklentiye göre" : ""} · {s.n} değişiklik</div>
+          <div className="score-note">{t("hero.note", elo, s.n, "c")}</div>
         </div>
         <div className="score-vs">vs</div>
         <div className="score">
           <div className="score-label">
-            <span className="key-dot" style={{ background: "var(--s2)" }} /> Aynı seride <b>hocasını tutanlar</b>
+            <span className="key-dot" style={{ background: "var(--s2)" }} /> <span>{t("hero.kept")}</span>
           </div>
           <div className="score-value">{pts(s.control * 10, mode)}</div>
-          <div className="score-note">puan · sonraki 10 maçta{mode === "elo" ? ", beklentiye göre" : ""} · {s.n * 5} kontrol</div>
+          <div className="score-note">{t("hero.note", elo, s.n * 5, "k")}</div>
         </div>
       </div>
-      <a className="scroll-cue" href="#nasil">Bu cevaba nasıl ulaştım ↓</a>
+      <a className="scroll-cue" href="#nasil">
+        {t("hero.cue")}
+      </a>
     </header>
   );
 }
 
-/* ---------- 2) Simülatör ---------- */
+/* ---------- Simülatör ---------- */
 
 const RES = { G: 3, B: 1, M: 0 };
 const RES_NEXT = { M: "B", B: "G", G: "M" };
 
 function Simulator({ meta, changes, kept, lg, mode }) {
+  const t = useT();
   const [results, setResults] = useState(["M", "B", "M", "M"]);
   const [lvl, setLvl] = useState(1);
   const [phase, setPhase] = useState("any");
@@ -143,93 +144,98 @@ function Simulator({ meta, changes, kept, lg, mode }) {
     return { sacked, keptN: n, keptMean, samples, sv, diff, lo, hi };
   }, [changes, kept, lg, lvl, phase, exp, interim, scope, p4, key, tooGood]); // eslint-disable-line
 
+  const unit = t("unit.pts");
   const groups = sim && [
     {
-      key: "s", label: "Gönderdi", color: "var(--s1)", n: sim.sv.n, mean: sim.sv.mean == null ? null : sim.sv.mean * 10,
+      key: "s", label: t("sim.gSacked"), color: "var(--s1)", n: sim.sv.n, mean: sim.sv.mean == null ? null : sim.sv.mean * 10,
       points: sim.sacked.map((c) => ({
         v: c[`post_${key}`] * 10,
         title: `${c.club} · ${seasonLabel(c.season)}`,
-        lines: [["Giden → gelen", `${c.old} → ${c.new}`], ["Tarih", dateTR(c.date)], ["Sonraki 10 maç", `${pts(c[`post_${key}`] * 10, mode)} puan`]],
+        lines: [[t("sim.ttOutIn"), `${c.old} → ${c.new}`], [t("sim.ttDate"), fmtDate(c.date)], [t("sim.ttNext"), `${pts(c[`post_${key}`] * 10, mode)} ${unit}`]],
       })),
     },
     {
-      key: "k", label: "Tuttu", color: "var(--s2)", n: sim.keptN, mean: sim.keptMean == null ? null : sim.keptMean * 10,
+      key: "k", label: t("sim.gKept"), color: "var(--s2)", n: sim.keptN, mean: sim.keptMean == null ? null : sim.keptMean * 10,
       points: sim.samples.map(({ x }) => ({
         v: (key === "elo" ? x[5] : x[4]) * 10,
         title: `${x[0]} · ${seasonLabel(x[1])}`,
-        lines: [["Hoca (tuttu)", x[3]], ["Tarih", dateTR(x[2])], ["Sonraki 10 maç", `${pts((key === "elo" ? x[5] : x[4]) * 10, mode)} puan`]],
+        lines: [[t("sim.ttKeptCoach"), x[3]], [t("sim.ttDate"), fmtDate(x[2])], [t("sim.ttNext"), `${pts((key === "elo" ? x[5] : x[4]) * 10, mode)} ${unit}`]],
       })),
     },
   ];
-  const v = sim && verdict(sim.diff == null ? null : sim.diff * 10, sim.lo == null ? null : sim.lo * 10, sim.hi == null ? null : sim.hi * 10, mode);
+  const v = sim && verdict(t, sim.diff == null ? null : sim.diff * 10, sim.lo == null ? null : sim.lo * 10, sim.hi == null ? null : sim.hi * 10, mode);
+  const levels = t("sim.levels"), phs = t("sim.phases");
 
   return (
     <section id="simulator">
-      <h2>Başkan sen olsan? Hocayı gönder mi, tut mu?</h2>
-      <p className="section-lede">Takımının durumunu seç. Geçmişte aynı durumdaki gerçek takımların ne yaptığını ve sonrasında ne olduğunu gör.</p>
+      <h2>{t("sim.title")}</h2>
+      <p className="section-lede">{t("sim.lede")}</p>
       <div className="card sim">
         <div className="sim-controls">
           <div className="ctrl">
-            <div className="ctrl-label">Son 4 maç (tıklayarak değiştir)</div>
+            <div className="ctrl-label">{t("sim.last4")}</div>
             <div className="results">
               {results.map((r, i) => (
                 <button
                   key={i}
+                  type="button"
                   className={`res res-${r}`}
                   onClick={() => setResults(results.map((x, j) => (j === i ? RES_NEXT[x] : x)))}
-                  aria-label={`${i + 1}. maç: ${r === "G" ? "galibiyet" : r === "B" ? "beraberlik" : "mağlubiyet"}`}
+                  aria-label={t("sim.resAria", i + 1, t("sim.resName")[r])}
                 >
-                  {r}
+                  {t("sim.res")[r]}
                 </button>
               ))}
-              <span className="res-sum">{p4} puan</span>
+              <span className="res-sum">{t("sim.p4", p4)}</span>
             </div>
           </div>
           <div className="ctrl">
-            <div className="ctrl-label">Takımın normal seviyesi (bu seriden önce)</div>
-            <Seg small value={lvl} onChange={setLvl} options={[{ value: 0, label: "Alt sıralar" }, { value: 1, label: "Orta sıralar" }, { value: 2, label: "Üst sıralar" }]} />
+            <div className="ctrl-label">{t("sim.level")}</div>
+            <Seg small value={lvl} onChange={setLvl} options={levels.map((label, value) => ({ value, label }))} />
           </div>
           <div className="ctrl">
-            <div className="ctrl-label">Sezonun hangi dönemi?</div>
-            <Seg small value={phase} onChange={setPhase} options={[{ value: "any", label: "Fark etmez" }, { value: 0, label: "İlk 1/3" }, { value: 1, label: "Orta" }, { value: 2, label: "Son 1/3" }]} />
+            <div className="ctrl-label">{t("sim.phase")}</div>
+            <Seg small value={phase} onChange={setPhase} options={[{ value: "any", label: t("sim.any") }, ...phs.map((label, value) => ({ value, label }))]} />
           </div>
           <div className="ctrl">
-            <div className="ctrl-label">Gelecek hoca</div>
+            <div className="ctrl-label">{t("sim.coach")}</div>
             <div className="row-gap">
-              <Seg small value={exp} onChange={setExp} options={[{ value: "any", label: "Fark etmez" }, { value: "yes", label: "Deneyimli" }, { value: "no", label: "İlk kez" }]} />
-              <Seg small value={interim} onChange={setInterim} options={[{ value: "any", label: "Fark etmez" }, { value: "no", label: "Doğrudan" }, { value: "yes", label: "Önce geçici" }]} />
+              <Seg small value={exp} onChange={setExp} options={[{ value: "any", label: t("sim.any") }, { value: "yes", label: t("sim.exp") }, { value: "no", label: t("sim.first") }]} />
+              <Seg small value={interim} onChange={setInterim} options={[{ value: "any", label: t("sim.any") }, { value: "no", label: t("sim.direct") }, { value: "yes", label: t("sim.interim") }]} />
             </div>
           </div>
           <div className="ctrl">
-            <div className="ctrl-label">Hangi liglerden örnek?</div>
-            <Seg small value={scope} onChange={setScope} options={[{ value: "league", label: LEAGUE_SHORT[lg] }, { value: "all", label: "7 lig" }]} />
+            <div className="ctrl-label">{t("sim.scope")}</div>
+            <Seg small value={scope} onChange={setScope} options={[{ value: "league", label: lgName(lg) }, { value: "all", label: lgName("ALL") }]} />
           </div>
         </div>
 
         {tooGood ? (
-          <div className="sim-empty">Son 4 maçta {p4} puan almış bir takım hocasını pek göndermez 🙂 Birkaç maçı mağlubiyete çevir.</div>
+          <div className="sim-empty">{t("sim.tooGood", p4)}</div>
         ) : (
           <div className="sim-out">
             <div className="sim-answer">
               <div className="sim-num">
-                <span className="key-dot" style={{ background: "var(--s1)" }} /> Gönderenler
+                <span>
+                  <span className="key-dot" style={{ background: "var(--s1)" }} /> {t("sim.sacked")}
+                </span>
                 <b>{sim.sv.n ? pts(sim.sv.mean * 10, mode) : "–"}</b>
-                <span>puan · {sim.sv.n} takım</span>
+                <span>{t("sim.nTeams", sim.sv.n)}</span>
               </div>
               <div className="sim-num">
-                <span className="key-dot" style={{ background: "var(--s2)" }} /> Tutanlar
+                <span>
+                  <span className="key-dot" style={{ background: "var(--s2)" }} /> {t("sim.kept")}
+                </span>
                 <b>{sim.keptN ? pts(sim.keptMean * 10, mode) : "–"}</b>
-                <span>puan · {sim.keptN} durum</span>
+                <span>{t("sim.nCases", sim.keptN)}</span>
               </div>
               <div className="sim-verdict">
                 <Verdict v={v} />
-                {sim.sv.n > 0 && sim.sv.n < 10 && <div className="warn">Az vaka var ({sim.sv.n}); sonucu temkinli oku ya da "7 lig"i seç.</div>}
+                {sim.sv.n > 0 && sim.sv.n < 10 && <div className="warn">{t("sim.warn", sim.sv.n)}</div>}
               </div>
             </div>
             <StripPlot groups={groups} mode={mode} />
-            <p className="fine">
-              Benzer durum: son 4 maçta {pRange[0]}–{pRange[1]} puan, aynı seviye{phase !== "any" ? ", aynı sezon dönemi" : ""}. "Tuttu" grubunda bir kısmı gösteriliyor; ortalama hepsinden. Noktaların üstüne gel.
-            </p>
+            <p className="fine">{t("sim.fine", pRange[0], pRange[1], phase !== "any")}</p>
           </div>
         )}
       </div>
@@ -237,7 +243,7 @@ function Simulator({ meta, changes, kept, lg, mode }) {
   );
 }
 
-/* ---------- 2) Cevaba nasıl ulaştım (analizler) ---------- */
+/* ---------- Cevaba nasıl ulaştım (analizler) ---------- */
 
 function Step({ n, title, children }) {
   return (
@@ -252,115 +258,91 @@ function Step({ n, title, children }) {
 }
 
 function Story({ meta, lg, mode }) {
+  const t = useT();
   const M = meta.modes[mode];
   const curve = M.curves[lg];
+  const elo = mode === "elo";
   const dip = curve.treated.find((d) => d.rel === -1)?.mean;
   const first = curve.treated.find((d) => d.rel === 0)?.mean;
-  const leagueRows = LEAGUE_ORDER.map((id) => ({ ...M.summary[id], id, label: LEAGUE_SHORT[id] }));
+  const leagueRows = LEAGUE_ORDER.map((id) => ({ ...M.summary[id], id, label: lgName(id) }));
   const sigLeagues = leagueRows.filter((r) => r.lo > 0).map((r) => r.label);
-  const raw = meta.modes.raw.summary, elo = meta.modes.elo.summary;
+  const raw = meta.modes.raw.summary, eloS = meta.modes.elo.summary;
   const when = M.subgroups.ALL.filter((g) => g.q === "Yeni hocanın deneyimi" || g.q === "Geçici hoca var mı?").map((g) => ({
     ...g,
-    label:
-      g.label.startsWith("deneyimli") ? "Deneyimli hoca geldi" :
-      g.label.startsWith("ilk kez") ? "Bu liglerde ilk görevi" :
-      g.label.startsWith("doğrudan") ? "Doğrudan kalıcı hoca" : "Önce geçici hoca",
+    label: g.label.startsWith("deneyimli") ? t("s5.exp") : g.label.startsWith("ilk kez") ? t("s5.first") : g.label.startsWith("doğrudan") ? t("s5.direct") : t("s5.interim"),
   }));
+  const compareRows = [lg, "ALL"].flatMap((id) => [
+    { ...raw[id], id: id + "r", label: `${lgName(id)} · ${t("s4.raw")}`, strong: !elo },
+    { ...eloS[id], id: id + "e", label: `${lgName(id)} · ${t("s4.elo")}`, strong: elo },
+  ]);
+  const f2 = (v) => (elo ? fmtSigned(v, 2) : fmt(v, 2));
   return (
     <section id="nasil" className="story">
-      <h2>Bu cevaba nasıl ulaştım?</h2>
+      <h2>{t("story.title")}</h2>
 
-      <Step n="1" title="İlk bakış: hoca gidince puanlar gerçekten yükseliyor">
-        <p className="step-text">
-          {loc(lg)} hoca gönderilmeden önceki son maçta takımlar maç başına ortalama {mode === "elo" ? fmtSigned(dip, 2) : fmt(dip, 2)} puan alıyor.
-          Yeni hocanın ilk maçında bu {mode === "elo" ? fmtSigned(first, 2) : fmt(first, 2)}'e çıkıyor. "Yeni hoca etkisi" bu.
-        </p>
+      <Step n="1" title={t("s1.title")}>
+        <p className="step-text">{t("s1.text", locCap(lg), f2(dip), f2(first), elo)}</p>
         <div className="card">
           <EventStudyChart curve={curve} mode={mode} showControl={false} />
+          <p className="fine">{t("s1.read")}</p>
         </div>
       </Step>
 
-      <Step n="2" title="Adil karşılaştırma: hocasını tutanlar da aynı hızla toparlanıyor">
-        <p className="step-text">
-          Kötü seri büyük ölçüde şanstır; seri bitince takım zaten normal seviyesine döner. Bunu ayırmak için her hoca değişikliğini,{" "}
-          <b>aynı durumda olup hocasını tutan 5 takımla</b> karşılaştırdım:
-        </p>
+      <Step n="2" title={t("s2.title")}>
+        <p className="step-text">{t("s2.text")}</p>
         <div className="match-chips">
-          <span>aynı lig</span>
-          <span>son 4 maçta aynı puan</span>
-          <span>benzer takım seviyesi</span>
-          <span>sezonun benzer haftası</span>
+          {t("s2.chips").map((c) => (
+            <span key={c}>{c}</span>
+          ))}
         </div>
         <div className="card">
           <EventStudyChart curve={curve} mode={mode} showControl={true} />
         </div>
-        <p className="step-text">İki çizgi değişiklikten sonra üst üste biniyor: puanlardaki yükselişi hoca değil, ortalamaya dönüş getiriyor.</p>
+        <p className="step-text">{t("s2.after")}</p>
       </Step>
 
-      <Step n="3" title="7 ligde de sonuç aynı mı?">
-        <p className="step-text">
-          Her ligde, hocasını gönderenlerin sonraki 10 maçta tutanlardan kaç puan fazla topladığı. Çizgi %95 güven aralığı; sıfırı kesiyorsa fark
-          şanstan ayırt edilemiyor. {sigLeagues.length ? <>Anlamlı bir olumlu etki görülen tek lig: <b>{sigLeagues.join(", ")}</b>.</> : "Hiçbir ligde anlamlı bir fark yok."}
-        </p>
+      <Step n="3" title={t("s3.title")}>
+        <p className="step-text">{t("s3.text", sigLeagues)}</p>
         <div className="card">
           <ForestPlot rows={leagueRows} labelWidth={130} domain={[-0.3, 0.3]} highlight={lg} />
         </div>
       </Step>
 
-      <Step n="4" title="Rakip gücü hesaba katılınca da değişmiyor">
-        <p className="step-text">
-          Yeni hoca kolay bir fikstüre denk gelmiş olabilir. 88 bin maçtan kurduğum Elo modeliyle her maçın beklenen puanını hesapladım ve rakip gücünü
-          düzelttim (üstteki "Rakip gücüne göre düzelt" anahtarı).
-        </p>
-        <div className="compare-grid">
-          {[lg, "ALL"].map((id) => (
-            <div className="card compare" key={id}>
-              <p className="card-title">{LEAGUE_SHORT[id]}</p>
-              <div className="compare-row">
-                <span>Ham puan</span>
-                <b>{fmtSigned(raw[id].effect * 10)}</b>
-                <span className="muted">{isSig(raw[id]) ? "anlamlı" : "anlamsız"}</span>
-              </div>
-              <div className="compare-row">
-                <span>Rakip gücü düzeltilmiş</span>
-                <b>{fmtSigned(elo[id].effect * 10)}</b>
-                <span className="muted">{isSig(elo[id]) ? "anlamlı" : "anlamsız"}</span>
-              </div>
-            </div>
-          ))}
+      <Step n="4" title={t("s4.title")}>
+        <p className="step-text">{t("s4.text")}</p>
+        <div className="card">
+          <ForestPlot rows={compareRows} labelWidth={250} domain={[-0.3, 0.3]} />
+          <p className="fine">{t("s4.read")}</p>
         </div>
-        <p className="fine">Sayılar: hocayı göndermenin sonraki 10 maçta getirdiği fark (puan).</p>
       </Step>
 
-      <Step n="5" title="Peki hiç mi işe yaramıyor? Ne zaman biraz daha iyi?">
-        <p className="step-text">
-          7 ligin tamamına bakınca zayıf ama tutarlı iki işaret var: değişiklik <b>deneyimli bir hocayla</b> ve <b>geçici hoca olmadan, doğrudan</b>{" "}
-          yapıldığında biraz daha iyi sonuç veriyor. Fark küçük (10 maçta yarım puan civarı).
-        </p>
+      <Step n="5" title={t("s5.title")}>
+        <p className="step-text">{t("s5.text")}</p>
         <div className="card">
-          <ForestPlot rows={when} labelWidth={190} domain={[-0.3, 0.3]} />
+          <ForestPlot rows={when} labelWidth={230} domain={[-0.3, 0.3]} />
         </div>
       </Step>
 
       <div className="conclusion">
-        <p className="card-title">Özetle</p>
+        <p className="card-title">{t("concl.title")}</p>
         <ul>
-          <li>Sezon ortasında hoca değiştirmek, ortalamada sonraki 10 maçta fark yaratmıyor. "Yeni hoca etkisi" büyük ölçüde ortalamaya dönüş.</li>
-          <li>Süper Lig Avrupa'da en çok hoca değiştiren lig, ama bundan bir kazanç sağlamıyor.</li>
-          <li>Değişiklik yapılacaksa: deneyimli bir hoca, geçici hoca dönemi olmadan.</li>
+          {t("concl.items").map((x) => (
+            <li key={x}>{x}</li>
+          ))}
         </ul>
       </div>
     </section>
   );
 }
 
-/* ---------- 4) En iyi / en kötü değişiklikler ---------- */
+/* ---------- En iyi / en kötü değişiklikler ---------- */
 
 function ChangeRow({ c, mode, onClick, rank }) {
+  const t = useT();
   const key = mode === "elo" ? "elo" : "raw";
   const e10 = c[`eff_${key}`] * 10;
   return (
-    <button className="change-row" onClick={onClick}>
+    <button type="button" className="change-row" onClick={onClick}>
       <span className="rank">{rank}</span>
       <span className="change-main">
         <b>{c.club}</b> <span className="muted">· {seasonLabel(c.season)}</span>
@@ -371,13 +353,14 @@ function ChangeRow({ c, mode, onClick, rank }) {
       </span>
       <span className="change-num">
         <b className={e10 >= 0 ? "pos" : "neg"}>{fmtSigned(e10)}</b>
-        <span className="muted">puan</span>
+        <span className="muted">{t("unit.pts")}</span>
       </span>
     </button>
   );
 }
 
 function BestWorst({ changes, lg, mode, onPick }) {
+  const t = useT();
   const key = mode === "elo" ? "elo" : "raw";
   const list = changes.filter((c) => c.lg === lg);
   const sorted = [...list].sort((a, b) => b[`eff_${key}`] - a[`eff_${key}`]);
@@ -385,32 +368,31 @@ function BestWorst({ changes, lg, mode, onPick }) {
   const worst = sorted.slice(-8).reverse();
   return (
     <section>
-      <h2>{LEAGUE_SHORT[lg]}: en iyi ve en kötü hoca değişiklikleri</h2>
-      <p className="section-lede">
-        Sayı: yeni hocayla ilk 10 maçta, aynı kötü seride hocasını tutan takımlara göre kaç puan fazla/az toplandı. Satıra tıkla, kulübün grafiğinde gör.
-      </p>
+      <h2>{t("bw.title", lgName(lg))}</h2>
+      <p className="section-lede">{t("bw.lede")}</p>
       <div className="two-col">
         <div className="card">
-          <p className="card-title">👍 En çok işe yarayanlar</p>
+          <p className="card-title">{t("bw.best")}</p>
           {best.map((c, i) => (
             <ChangeRow key={c.club + c.date} c={c} mode={mode} rank={i + 1} onClick={() => onPick(c)} />
           ))}
         </div>
         <div className="card">
-          <p className="card-title">👎 Ters tepenler</p>
+          <p className="card-title">{t("bw.worst")}</p>
           {worst.map((c, i) => (
             <ChangeRow key={c.club + c.date} c={c} mode={mode} rank={i + 1} onClick={() => onPick(c)} />
           ))}
         </div>
       </div>
-      <p className="fine">Tek bir değişikliğin sonucu şansa çok açıktır (10 maç az). Bu liste hikâye için; genel sonuç için en üstteki ortalamaya bak.</p>
+      <p className="fine">{t("bw.fine")}</p>
     </section>
   );
 }
 
-/* ---------- 5) İtfaiyeci hocalar ---------- */
+/* ---------- İtfaiyeci hocalar ---------- */
 
 function Coaches({ changes, lg, mode }) {
+  const t = useT();
   const [scope, setScope] = useState("league");
   const [sort, setSort] = useState("n");
   const key = mode === "elo" ? "elo" : "raw";
@@ -432,61 +414,61 @@ function Coaches({ changes, lg, mode }) {
       .sort((a, b) => (sort === "n" ? b.n - a.n || b.eff - a.eff : sort === "best" ? b.eff - a.eff : a.eff - b.eff))
       .slice(0, 15);
   }, [changes, lg, scope, sort, key]);
+  const sorts = t("co.sorts"), th = t("co.th");
   return (
     <section>
-      <h2>İtfaiyeci hocalar</h2>
-      <p className="section-lede">Sezon ortasında yangına en az iki kez çağrılan hocalar. "Fark": benzer durumda hocasını tutan takımlara göre, 10 maçta ortalama kaç puan fazla/az.</p>
+      <h2>{t("co.title")}</h2>
+      <p className="section-lede">{t("co.lede")}</p>
       <div className="filters">
-        <Seg small value={scope} onChange={setScope} options={[{ value: "league", label: LEAGUE_SHORT[lg] }, { value: "all", label: "7 lig" }]} />
-        <Seg small value={sort} onChange={setSort} options={[{ value: "n", label: "En çok çağrılan" }, { value: "best", label: "En başarılı" }, { value: "worst", label: "En başarısız" }]} />
+        <Seg small value={scope} onChange={setScope} options={[{ value: "league", label: lgName(lg) }, { value: "all", label: lgName("ALL") }]} />
+        <Seg small value={sort} onChange={setSort} options={["n", "best", "worst"].map((value, i) => ({ value, label: sorts[i] }))} />
       </div>
       <div className="card">
         <div className="table-scroll">
           <table>
             <thead>
               <tr>
-                <th>Hoca</th>
-                <th className="num">Kaç kez</th>
-                <th>Kulüpler</th>
-                <th className="num">İlk 10 maç</th>
-                <th className="num">Fark</th>
+                <th>{th[0]}</th>
+                <th className="num">{th[1]}</th>
+                <th>{th[2]}</th>
+                <th className="num">{th[3]}</th>
+                <th className="num">{th[4]}</th>
                 <th />
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.name}>
-                  <td>
-                    <b>{r.name}</b>
-                  </td>
-                  <td className="num">{r.n}</td>
-                  <td className="clubs-cell">
-                    {(() => {
-                      const cl = [...new Set(r.list.map((c) => c.club))];
-                      return cl.slice(0, 3).join(", ") + (cl.length > 3 ? ` +${cl.length - 3}` : "");
-                    })()}
-                  </td>
-                  <td className="num">{pts(r.post, mode)}</td>
-                  <td className="num">
-                    <b>{fmtSigned(r.eff)}</b>
-                  </td>
-                  <td>
-                    <EffectBar value={r.eff} />
-                  </td>
-                </tr>
-              ))}
+              {rows.map((r) => {
+                const cl = [...new Set(r.list.map((c) => c.club))];
+                return (
+                  <tr key={r.name}>
+                    <td>
+                      <b>{r.name}</b>
+                    </td>
+                    <td className="num">{r.n}</td>
+                    <td className="clubs-cell">{cl.slice(0, 3).join(", ") + (cl.length > 3 ? ` +${cl.length - 3}` : "")}</td>
+                    <td className="num">{pts(r.post, mode)}</td>
+                    <td className="num">
+                      <b className={r.eff >= 0 ? "pos" : "neg"}>{fmtSigned(r.eff)}</b>
+                    </td>
+                    <td>
+                      <EffectBar value={r.eff} />
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
-        {rows.length === 0 && <p className="fine">Bu ligde iki kez sezon ortasında göreve gelen hoca yok.</p>}
+        {rows.length === 0 && <p className="fine">{t("co.empty")}</p>}
       </div>
     </section>
   );
 }
 
-/* ---------- 6) Kulüp karnesi + zaman çizelgesi ---------- */
+/* ---------- Kulüp karnesi + zaman çizelgesi ---------- */
 
 function Clubs({ meta, changes, allChanges, lg, mode, clubId, setClubId, highlightDate, clubsRef }) {
+  const t = useT();
   const [sort, setSort] = useState("rate");
   const timelines = useClubs(lg);
   const key = mode === "elo" ? "elo" : "raw";
@@ -506,23 +488,28 @@ function Clubs({ meta, changes, allChanges, lg, mode, clubId, setClubId, highlig
   const selChanges = changes.filter((x) => x.lg === lg && x.clubId === selId);
   const effByDate = new Map(selChanges.map((c) => [c.date, c]));
   const selAll = allChanges.filter((x) => x.lg === lg && x.clubId === selId).sort((a, b) => a.date.localeCompare(b.date));
+  const events = selAll.map((x) => {
+    const c = effByDate.get(x.date);
+    return { date: x.date, old: x.old, new: x.new, eff: c ? c[`eff_${key}`] * 10 : null };
+  });
+  const sorts = t("cl.sorts"), legend = t("cl.legend");
 
   return (
     <section ref={clubsRef}>
-      <h2>Kulüp karnesi</h2>
-      <p className="section-lede">{loc(lg)} en az 3 sezon oynamış kulüpler. Bir kulübe tıkla, 14 yılın hoca dönemlerini gör.</p>
+      <h2>{t("cl.title")}</h2>
+      <p className="section-lede">{t("cl.lede", loc(lg))}</p>
       <div className="filters">
-        <Seg small value={sort} onChange={setSort} options={[{ value: "rate", label: "En sık hoca değiştiren" }, { value: "best", label: "Değişiklikten en çok kazanan" }, { value: "worst", label: "En çok kaybeden" }]} />
+        <Seg small value={sort} onChange={setSort} options={["rate", "best", "worst"].map((value, i) => ({ value, label: sorts[i] }))} />
       </div>
       <div className="clubs-grid">
         <div className="card club-list">
           <div className="club-legend muted">
-            <span>Kulüp</span>
-            <span>değişiklik/sezon</span>
-            <span>ort. fark</span>
+            {legend.map((l) => (
+              <span key={l}>{l}</span>
+            ))}
           </div>
           {rows.map((r) => (
-            <button key={r.id} className={"club-row" + (r.id === selId ? " active" : "")} onClick={() => setClubId(r.id)}>
+            <button type="button" key={r.id} className={"club-row" + (r.id === selId ? " active" : "")} onClick={() => setClubId(r.id)}>
               <span className="club-name">{r.name}</span>
               <span className="club-stat">
                 <b>{fmt(r.rate)}</b>
@@ -535,33 +522,36 @@ function Clubs({ meta, changes, allChanges, lg, mode, clubId, setClubId, highlig
           {sel && (
             <div className="card-head">
               <div>
-                <p className="card-title" style={{ fontSize: 18 }}>{sel.name}</p>
-                <p className="card-sub">
-                  {sel.seasons} sezon · {sel.changes} sezon içi hoca değişikliği ({selChanges.length} tanesi analizde)
+                <p className="card-title" style={{ fontSize: 18 }}>
+                  {sel.name}
                 </p>
+                <p className="card-sub">{t("cl.sub", sel.seasons, sel.changes, selChanges.length)}</p>
               </div>
             </div>
           )}
           {timeline ? (
-            <ClubTimeline club={timeline} mode={mode} highlightDates={highlightDate ? [highlightDate] : []} />
+            <ClubTimeline club={timeline} mode={mode} highlightDates={highlightDate ? [highlightDate] : []} events={events} />
           ) : (
-            <p className="fine">Yükleniyor…</p>
+            <p className="fine">{t("app.loading")}</p>
           )}
-          <p className="fine">Gri bantlar hoca dönemleri. Çizgi: son 10 maçın maç başı {mode === "elo" ? "beklentiye göre puanı" : "puanı"}.</p>
+          <p className="fine">{t("cl.read", mode === "elo")}</p>
           {selAll.length > 0 && (
             <div className="mini-changes">
-              <div className="mini-head muted">
-                Tüm sezon içi hoca değişiklikleri ({selAll.length}) · fark: sonraki 10 maçta, hocasını tutan benzer takımlara göre
-              </div>
+              <div className="mini-head muted">{t("cl.miniHead", selAll.length)}</div>
               {selAll.map((x) => {
                 const c = effByDate.get(x.date);
                 return (
                   <div key={x.date} className={"mini-change" + (x.date === highlightDate ? " hl" : "")}>
-                    <span className="muted">{dateTR(x.date)}</span>
+                    <span className="muted">{fmtDate(x.date)}</span>
                     <span>
                       {x.old} → {x.interim ? <span className="muted">({x.interim}) → </span> : null}
                       <b>{x.new}</b>
-                      {!x.a && <span className="why"> analiz dışı: {x.why}</span>}
+                      {!x.a && (
+                        <span className="why">
+                          {" "}
+                          {t("cl.notAnalyzed")} {t.data(x.why)}
+                        </span>
+                      )}
                     </span>
                     {c ? <b className={c[`eff_${key}`] >= 0 ? "pos" : "neg"}>{fmtSigned(c[`eff_${key}`] * 10)}</b> : <span className="muted">–</span>}
                   </div>
@@ -575,44 +565,41 @@ function Clubs({ meta, changes, allChanges, lg, mode, clubId, setClubId, highlig
   );
 }
 
-/* ---------- 8) Yöntem (katlanır) ---------- */
+/* ---------- Yöntem (katlanır) ---------- */
 
 function Method({ meta, lg, mode }) {
+  const t = useT();
   const [scope, setScope] = useState("ALL");
-  const groups = meta.modes[mode].subgroups[scope === "ALL" ? "ALL" : lg];
+  const groups = meta.modes[mode].subgroups[scope === "ALL" ? "ALL" : lg].map((g) => ({ ...g, label: t.data(g.label) }));
   const qs = [...new Set(groups.map((g) => g.q))];
   return (
     <section className="method">
       <details>
         <summary>
-          <h2 style={{ display: "inline" }}>Yöntem, alt gruplar ve sınırlamalar</h2>
+          <h2 style={{ display: "inline" }}>{t("me.title")}</h2>
         </summary>
         <div className="method-body">
           <ol>
-            <li><b>Veri:</b> Transfermarkt maç verisi (transfermarkt-datasets, CC0), 2012–2026, 7 lig. Her maçta iki takımın hocası var.</li>
-            <li><b>Değişiklik:</b> Sezon ortasında kalıcı bir hocanın gidişi. 3 maç veya daha kısa süren hocalar geçici sayıldı. {meta.totalChanges} değişikliğin {meta.analyzed}'i analizde (öncesi ve sonrası yeterli maç olanlar).</li>
-            <li><b>Kontrol grubu:</b> Her değişiklik için aynı ligde, son 4 maçta aynı puanı almış, normal seviyesi ve sezon haftası benzer, hocasını <i>tutmuş</i> 5 takım.</li>
-            <li><b>Etki:</b> Sonraki 10 maçta gönderenler − tutanlar. %95 aralıklar bootstrap ile.</li>
-            <li><b>Rakip gücü:</b> Bahis oranları Türkiye'den erişilemediği için 88 bin maçtan kendi Elo modelim; her maç için beklenen puan. Farklı Elo ayarlarında sonuç değişmiyor.</li>
-            <li><b>Yakalanan hata:</b> İlk sürümde kontrol takımları "sonradan da hocasını tutanlar" arasından seçiliyordu; bu geleceğe bakmaktır ve Süper Lig sonucunu yapay olarak −1,7 puana çekiyordu. Düzeltildi.</li>
+            {t("me.items", fmt(meta.totalChanges, 0), fmt(meta.analyzed, 0)).map((x, i) => (
+              <li key={i}>{x}</li>
+            ))}
           </ol>
           <div className="filters">
-            <Seg small value={scope} onChange={setScope} options={[{ value: "ALL", label: "7 lig" }, { value: "LG", label: LEAGUE_SHORT[lg] }]} />
+            <Seg small value={scope} onChange={setScope} options={[{ value: "ALL", label: lgName("ALL") }, { value: "LG", label: lgName(lg) }]} />
           </div>
           <div className="two-col">
             {qs.map((q) => (
               <div className="card" key={q}>
-                <p className="card-title">{q}</p>
-                <ForestPlot rows={groups.filter((g) => g.q === q)} labelWidth={200} />
+                <p className="card-title">{t.data(q)}</p>
+                <ForestPlot rows={groups.filter((g) => g.q === q)} labelWidth={200} legend={false} />
               </div>
             ))}
           </div>
-          <h3>Sınırlamalar</h3>
+          <h3>{t("me.limits")}</h3>
           <ul>
-            <li>Tek bir değişikliğin sonucu çok gürültülü; ortalamalar anlamlı.</li>
-            <li>Eşleştirme formu dengeler, gözlenmeyen nedenleri (soyunma odası, sakatlık) dengeleyemez.</li>
-            <li>Elo, bahis oranlarındaki kadro/sakatlık bilgisini içermez.</li>
-            <li>Çok sayıda alt grup test edildi; sınırda sonuçlar şans olabilir.</li>
+            {t("me.limitItems").map((x) => (
+              <li key={x}>{x}</li>
+            ))}
           </ul>
         </div>
       </details>
@@ -622,11 +609,61 @@ function Method({ meta, lg, mode }) {
 
 /* ---------- Sayfa ---------- */
 
+const viewFromHash = () => (location.hash === "#bu-sezon" || location.hash === "#season" ? "season" : "analysis");
+
+function TopBar({ view, goView, lg, setLg, mode, setMode, lang, changeLang }) {
+  const t = useT();
+  return (
+    <div className="topbar">
+      <div className="topbar-inner">
+        <div className="topbar-row">
+          <div className="brand">{t("app.brand")}</div>
+          <div className="view-tabs" role="tablist" aria-label={t("app.ariaView")}>
+            {[
+              ["analysis", t("app.tabAnalysis"), t("app.tabAnalysisExtra")],
+              ["season", t("app.tabSeason"), t("app.tabSeasonExtra")],
+            ].map(([v, main, extra]) => (
+              <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => goView(v)}>
+                <span>{main}</span>
+                <span className="tab-extra">{extra}</span>
+              </button>
+            ))}
+          </div>
+          <div className="topbar-right">
+            <label className="switch" title={t("app.eloNote")}>
+              <input type="checkbox" checked={mode === "elo"} onChange={(e) => setMode(e.target.checked ? "elo" : "raw")} />
+              <span className="switch-track" />
+              <span className="switch-text">{t("app.elo")}</span>
+              <span className="switch-short">Elo</span>
+            </label>
+            <div className="lang" role="group" aria-label={t("app.ariaLang")}>
+              {LANGS.map((l) => (
+                <button key={l} type="button" lang={l} aria-pressed={lang === l} onClick={() => changeLang(l)}>
+                  {LANG_LABELS[l]}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="league-chips" role="group" aria-label={t("app.ariaLeague")}>
+          {LEAGUE_ORDER.map((id) => (
+            <button key={id} type="button" aria-pressed={lg === id} onClick={() => setLg(id)}>
+              {lgName(id)}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
+  const [lang, setLangState] = useState(initialLang);
+  setLang(lang); // sayı/tarih biçimi bu render'dan itibaren bu dilde
   const { data, error } = useData();
   const [lg, setLgRaw] = useState("TR1");
   const [mode, setMode] = useState("raw");
-  const [view, setView] = useState(() => (location.hash === "#bu-sezon" ? "season" : "analysis"));
+  const [view, setView] = useState(viewFromHash);
   const [clubId, setClubId] = useState(null);
   const [highlightDate, setHighlightDate] = useState(null);
   const clubsRef = useRef(null);
@@ -636,9 +673,38 @@ export default function App() {
     setHighlightDate(null);
   };
 
-  if (error) return <main><p style={{ marginTop: 48 }}>Veri yüklenemedi: {error}</p></main>;
-  if (!data) return <main><p style={{ marginTop: 48, color: "var(--muted)" }}>Yükleniyor…</p></main>;
-  const { meta, changes, kept, allChanges } = data;
+  useEffect(() => {
+    prefetchSeason(); // sekme geçişinde "yükleniyor" boşluğu olmasın
+    const onHash = () => setView(viewFromHash());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  const changeLang = (l) => {
+    setLangState(l);
+    try {
+      localStorage.setItem("lang", l);
+    } catch {
+      /* gizli mod */
+    }
+    const u = new URL(location.href);
+    if (l === "tr") u.searchParams.delete("lang");
+    else u.searchParams.set("lang", l);
+    history.replaceState(null, "", u);
+  };
+
+  const goView = (v) => {
+    if (v === view) return;
+    setView(v);
+    const u = new URL(location.href);
+    u.hash = v === "season" ? "season" : "";
+    history.replaceState(null, "", u.hash ? u : u.pathname + u.search);
+    window.scrollTo(0, 0);
+  };
 
   const pick = (c) => {
     setClubId(c.clubId);
@@ -647,80 +713,80 @@ export default function App() {
   };
 
   return (
+    <LangProvider value={lang}>
+      <Page
+        {...{ data, error, lang, changeLang, view, goView, lg, setLg, mode, setMode, clubId, setClubId, setHighlightDate, highlightDate, clubsRef, pick }}
+      />
+    </LangProvider>
+  );
+}
+
+function Page({ data, error, lang, changeLang, view, goView, lg, setLg, mode, setMode, clubId, setClubId, setHighlightDate, highlightDate, clubsRef, pick }) {
+  const t = useT();
+  useEffect(() => {
+    document.title = t("meta.title");
+  }, [t]);
+  const top = <TopBar {...{ view, goView, lg, setLg, mode, setMode, lang, changeLang }} />;
+  if (error)
+    return (
+      <>
+        {top}
+        <main>
+          <p style={{ marginTop: 48 }}>
+            {t("app.error")} {error}
+          </p>
+        </main>
+      </>
+    );
+  if (!data)
+    return (
+      <>
+        {top}
+        <main>
+          <p style={{ marginTop: 48, color: "var(--muted)" }}>{t("app.loading")}</p>
+        </main>
+      </>
+    );
+  const { meta, changes, kept, allChanges } = data;
+
+  return (
     <>
-      <div className="topbar">
-        <div className="topbar-inner">
-          <div className="brand">
-            <b>Hoca Etkisi</b>
-          </div>
-          <div className="view-tabs" role="tablist" aria-label="Bölüm">
-            {[
-              ["analysis", "Analiz 2012–26"],
-              ["season", "Bu sezon 26/27"],
-            ].map(([v, label]) => (
-              <button
-                key={v}
-                role="tab"
-                aria-selected={view === v}
-                onClick={() => {
-                  setView(v);
-                  history.replaceState(null, "", v === "season" ? "#bu-sezon" : "#");
-                  window.scrollTo({ top: 0 });
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <div className="league-chips" role="group" aria-label="Lig">
-            {LEAGUE_ORDER.map((id) => (
-              <button key={id} aria-pressed={lg === id} onClick={() => setLg(id)}>
-                {LEAGUE_SHORT[id]}
-              </button>
-            ))}
-          </div>
-          <label className="switch" title={MODES.elo.note}>
-            <input type="checkbox" checked={mode === "elo"} onChange={(e) => setMode(e.target.checked ? "elo" : "raw")} />
-            <span className="switch-track" />
-            <span className="switch-text">Rakip gücüne göre düzelt</span>
-            <span className="switch-short">Elo</span>
-          </label>
-        </div>
-      </div>
+      {top}
       <main>
-        {view === "season" ? (
-          <SeasonView lg={lg} setLg={setLg} mode={mode} />
-        ) : (
-          <>
-        <Hero meta={meta} lg={lg} mode={mode} setLg={setLg} />
-        <Story meta={meta} lg={lg} mode={mode} />
-        <div className="explore-head" id="kesfet">
-          <p className="eyebrow">Kendin keşfet</p>
-          <h2>Simülatör, isimler ve kulüpler</h2>
+        <div className="view" key={view}>
+          {view === "season" ? (
+            <SeasonView lg={lg} setLg={setLg} mode={mode} />
+          ) : (
+            <>
+              <Hero meta={meta} lg={lg} mode={mode} setLg={setLg} />
+              <Story meta={meta} lg={lg} mode={mode} />
+              <div className="explore-head" id="kesfet">
+                <p className="eyebrow">{t("app.exploreKicker")}</p>
+                <h2>{t("app.exploreTitle")}</h2>
+              </div>
+              <Simulator key={lg} meta={meta} changes={changes} kept={kept} lg={lg} mode={mode} />
+              <BestWorst changes={changes} lg={lg} mode={mode} onPick={pick} />
+              <Coaches changes={changes} lg={lg} mode={mode} />
+              <Clubs
+                meta={meta}
+                changes={changes}
+                allChanges={allChanges}
+                lg={lg}
+                mode={mode}
+                clubId={clubId}
+                setClubId={(id) => {
+                  setClubId(id);
+                  setHighlightDate(null);
+                }}
+                highlightDate={highlightDate}
+                clubsRef={clubsRef}
+              />
+              <Method meta={meta} lg={lg} mode={mode} />
+            </>
+          )}
         </div>
-        <Simulator key={lg} meta={meta} changes={changes} kept={kept} lg={lg} mode={mode} />
-        <BestWorst changes={changes} lg={lg} mode={mode} onPick={pick} />
-        <Coaches changes={changes} lg={lg} mode={mode} />
-        <Clubs
-          meta={meta}
-          changes={changes}
-          allChanges={allChanges}
-          lg={lg}
-          mode={mode}
-          clubId={clubId}
-          setClubId={(id) => {
-            setClubId(id);
-            setHighlightDate(null);
-          }}
-          highlightDate={highlightDate}
-          clubsRef={clubsRef}
-        />
-        <Method meta={meta} lg={lg} mode={mode} />
-          </>
-        )}
         <footer>
-          Veri: Transfermarkt (transfermarkt-datasets, CC0) · Analiz: Python · Arayüz: React + D3 ·{" "}
-          <a href="https://github.com/BatiKirilan/hoca-etkisi">GitHub</a>
+          {t("app.footer")} <a href="https://github.com/BatiKirilan/hoca-etkisi">GitHub</a>
         </footer>
       </main>
     </>
