@@ -120,21 +120,40 @@ def post_mean(cg: pd.DataFrame, idx, lo: int, hi: int, col: str = "points") -> p
     return w.groupby("anchor_idx")["points"].mean()
 
 
-def plot(tw: pd.DataFrame, cw: pd.DataFrame, title: str, out_path: Path) -> None:
+PLOT_TEXT = {
+    "tr": {
+        "treated": "Hocasını değiştirenler",
+        "control": "Benzer seride hocasını tutanlar (kontrol)",
+        "slump": "eşleştirilen\nkötü seri",
+        "xlabel": "Göreli maç (0 = değişiklik anı / kontrolde eşdeğer an)",
+        "ylabel": "Maç başına ortalama puan",
+    },
+    "en": {
+        "treated": "Changed manager",
+        "control": "Same slump, kept manager (control)",
+        "slump": "matched\nslump",
+        "xlabel": "Relative match (0 = first match after the change / equivalent point for controls)",
+        "ylabel": "Average points per match",
+    },
+}
+
+
+def plot(tw: pd.DataFrame, cw: pd.DataFrame, title: str, out_path: Path, lang: str = "tr") -> None:
+    txt = PLOT_TEXT[lang]
     fig, ax = plt.subplots(figsize=(10, 5.5))
-    for w, label, color in ((tw, "Hocasını değiştirenler", "#d62728"),
-                            (cw, "Benzer seride hocasını tutanlar (kontrol)", "#555555")):
+    for w, label, color in ((tw, txt["treated"], "#d62728"),
+                            (cw, txt["control"], "#555555")):
         s = w.groupby("rel")["points"].agg(["mean", "std", "count"])
         ci = 1.96 * s["std"] / np.sqrt(s["count"])
         ax.plot(s.index, s["mean"], marker="o", color=color, label=label)
         ax.fill_between(s.index, s["mean"] - ci, s["mean"] + ci, color=color, alpha=0.12)
     ax.axvline(-0.5, color="black", linestyle="--", linewidth=1)
     ax.axvspan(-4.5, -0.5, color="orange", alpha=0.07)
-    ax.text(-2.5, 0.12, "eşleştirilen\nkötü seri", ha="center", fontsize=8, color="#a05a00")
+    ax.text(-2.5, 0.12, txt["slump"], ha="center", fontsize=8, color="#a05a00")
     ax.set_ylim(0, 2)
     ax.set_xticks(range(-WINDOW, WINDOW))
-    ax.set_xlabel("Göreli maç (0 = değişiklik anı / kontrolde eşdeğer an)")
-    ax.set_ylabel("Maç başına ortalama puan")
+    ax.set_xlabel(txt["xlabel"])
+    ax.set_ylabel(txt["ylabel"])
     ax.set_title(title)
     ax.legend(loc="upper left")
     ax.grid(alpha=0.25)
@@ -234,6 +253,9 @@ def main(processed_dir: str, fig_dir: str) -> None:
         label = "7 lig" if lg is None else "Süper Lig"
         plot(tw, cw, f"Hoca değişikliği vs. kontrol grubu — {label} ({len(ev)} değişiklik)",
              figs / f"event_study_control_{name}.png")
+        label_en = "7 leagues" if lg is None else "Süper Lig"
+        plot(tw, cw, f"Manager change vs. control group — {label_en} ({len(ev)} changes)",
+             figs / f"event_study_control_{name}_en.png", lang="en")
 
 
 if __name__ == "__main__":
